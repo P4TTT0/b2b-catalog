@@ -1,0 +1,40 @@
+name: PR conventions
+
+on:
+  pull_request:
+    types: [opened, edited, reopened, synchronize]
+
+permissions: {}
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check title, branch and issue reference
+        # PR fields go through env, never inlined in the script, so a crafted title cannot inject shell.
+        env:
+          TITLE: ${{ github.event.pull_request.title }}
+          BRANCH: ${{ github.head_ref }}
+          BODY: ${{ github.event.pull_request.body }}
+        run: |
+          # Keep in sync with AGENTS.md.
+          types='feat|fix|refactor|perf|docs|test|build|ci|chore|revert'
+          scopes='catalog|auth|orders|admin|db|email|ui|infra|deps'
+          failed=0
+
+          if ! printf '%s' "$TITLE" | grep -qE "^($types)(\(($scopes)\))?!?: [a-z0-9].*[^.]$"; then
+            echo "::error::Title must be '<type>(<scope>)!: <description>', starting lowercase, with no trailing period. Got: $TITLE"
+            failed=1
+          fi
+
+          if ! printf '%s' "$BRANCH" | grep -qE "^($types)/[0-9]+-[a-z0-9]+(-[a-z0-9]+)*$"; then
+            echo "::error::Branch must be '<type>/<issue>-<kebab-description>'. Got: $BRANCH"
+            failed=1
+          fi
+
+          if ! printf '%s' "$BODY" | grep -qiE '(Closes|Fixes|Resolves|Refs) #[0-9]+'; then
+            echo "::error::Body must reference an issue with 'Closes|Fixes|Resolves|Refs #N'."
+            failed=1
+          fi
+
+          exit $failed

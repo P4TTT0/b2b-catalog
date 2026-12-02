@@ -1,0 +1,514 @@
+@import "tailwindcss";
+
+/* Only brand colors exist: the default Tailwind palette is removed. */
+@theme {
+  --color-*: initial;
+
+  --color-navy: #0a2463;
+  --color-blue: #004db7;
+  --color-celeste: #4cc3ff;
+  --color-ink: #0a1a3f;
+  --color-muted: #4a5578;
+  --color-line: #8a93ad;
+  --color-surface: #f3f7ff;
+  --color-divider: #dce3f2;
+  --color-dimmed: #e8ecf4;
+  --color-white: #ffffff;
+  --color-cream: #fbf8ec;
+  --color-paper: #fefdf8;
+  --color-rose: #f8c3bd;
+  /* Bases for the crumpled paper texture; multiplied, they read darker. */
+  --color-sky: #7dcbf4;
+  --color-blush: #ffc7c7;
+  --color-sale: #15803d;
+
+  --color-error: #b42318;
+  --color-error-bg: #fef0ee;
+  --color-success: #13703a;
+  --color-success-bg: #eaf7ee;
+  --color-warning: #8a4b00;
+  --color-warning-bg: #fff3dd;
+  --color-agotado: #4a5578;
+  --color-agotado-bg: #f1f3f8;
+
+  --shadow-*: initial;
+  --shadow-hard: 5px 5px 0 var(--color-navy);
+  --shadow-hard-sm: 4px 4px 0 var(--color-navy);
+  --shadow-hard-blue: 4px 4px 0 var(--color-blue);
+  --shadow-panel: 0 6px 18px rgb(10 36 99 / 0.12);
+
+  --radius-*: initial;
+  --radius-sm: 8px;
+  --radius-md: 12px;
+  --radius-lg: 24px;
+}
+
+/* Category accents: hard shadows and dots beside navy, never text.
+   static: categoryStyle.ts reads them as var(), so they are emitted even though no class names them. */
+@theme static {
+  --color-accent-yellow: #f5b700;
+  --color-accent-pink: #f2638f;
+  --color-accent-sky: #4cc3ff;
+  --color-accent-aqua: #2ec4b6;
+  --color-accent-indigo: #6c7ce7;
+  --color-accent-purple: #a66be8;
+  --color-accent-orange: #ff8a3d;
+  --color-accent-fuchsia: #d946b8;
+  --color-accent-terracotta: #c2653c;
+}
+
+/* inline: resolve the next/font variables where they are used, not at :root. */
+@theme inline {
+  --font-sans: var(--font-instrument-sans), sans-serif;
+}
+
+/* One utility per typography role; the desktop size applies from md (48rem). */
+@utility text-hero {
+  line-height: 1.05;
+  letter-spacing: -0.02em;
+  font-size: 2.125rem;
+  font-weight: 700;
+  @variant md {
+    font-size: 3.875rem;
+  }
+}
+
+@utility text-section {
+  line-height: 1.1;
+  font-size: 2.3125rem;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  @variant md {
+    font-size: 2.6875rem;
+  }
+}
+
+/* The size lives in a variable too, so the product card can fit the discount badge beside the price. */
+@utility text-price {
+  --price-size: 1.5625rem;
+  line-height: 1;
+  font-size: var(--price-size);
+  font-weight: 700;
+  @variant md {
+    --price-size: 2rem;
+  }
+}
+
+@utility text-product {
+  line-height: 1.35;
+  font-size: 0.9375rem;
+  font-weight: 700;
+  @variant md {
+    font-size: 1.0625rem;
+  }
+}
+
+@utility text-body {
+  line-height: 1.5;
+  font-size: 1.0625rem;
+  @variant md {
+    font-size: 1.125rem;
+  }
+}
+
+@utility text-small {
+  line-height: 1.4;
+  font-size: 0.75rem;
+  @variant md {
+    font-size: 0.8125rem;
+  }
+}
+
+/* Side gutters shared by the shell and the pages; content uses the full screen width. */
+@utility page-width {
+  width: 100%;
+  padding-inline: var(--page-gutter);
+}
+
+/* Page background: squared notebook paper. */
+@utility bg-notebook-grid {
+  background-color: var(--color-cream);
+  background-image:
+    linear-gradient(
+      color-mix(in srgb, var(--color-celeste) 22%, transparent) 1px,
+      transparent 1px
+    ),
+    linear-gradient(
+      90deg,
+      color-mix(in srgb, var(--color-celeste) 22%, transparent) 1px,
+      transparent 1px
+    );
+  background-size: 28px 28px;
+}
+
+/* Crumpled paper photos tinted by multiplying them with a base color.
+   Each photo is large enough to cover its panel without tiling or upscaling. */
+@utility bg-crumpled-sky {
+  background: var(--color-sky) url("/textures/crumpled-paper-sky.webp") center /
+    cover;
+  background-blend-mode: multiply;
+}
+
+@utility bg-crumpled-blush {
+  background: var(--color-blush) url("/textures/crumpled-paper-blush.webp")
+    center / cover;
+  background-blend-mode: multiply;
+}
+
+/* Ripped top and bottom edges cut from a photo of torn paper (Unsplash License).
+   The mask gives the panel the tear's shape and the white fibers sit on it, so the panel reads as the paper under the tear.
+   Each texture is 2560 px wide (two mirrored halves) shown at 1280 px, sharp on 2x screens.
+   Wrap it in torn-paper-shadow for depth. */
+@utility torn-paper {
+  --torn-edge: 102.5px;
+  position: relative;
+  padding-block: calc(var(--torn-edge) / 2 + 3.5rem);
+  @variant lg {
+    padding-block: calc(var(--torn-edge) / 2 + 6.5rem);
+  }
+  mask-image:
+    url("/textures/torn-edge-mask.webp"), linear-gradient(#000, #000),
+    url("/textures/torn-edge-mask-bottom.webp");
+  mask-size:
+    1280px var(--torn-edge),
+    100% calc(100% - 2 * var(--torn-edge) + 2px),
+    1280px var(--torn-edge);
+  mask-position:
+    top left,
+    center,
+    bottom left;
+  mask-repeat: repeat-x, no-repeat, repeat-x;
+
+  &::before,
+  &::after {
+    content: "";
+    position: absolute;
+    inset-inline: 0;
+    height: var(--torn-edge);
+    background-repeat: repeat-x;
+    background-size: 1280px var(--torn-edge);
+    pointer-events: none;
+  }
+  &::before {
+    top: 0;
+    background-image: url("/textures/torn-edge-rim.webp");
+  }
+  &::after {
+    bottom: 0;
+    background-image: url("/textures/torn-edge-rim-bottom.webp");
+  }
+}
+
+/* A filter on the masked element itself would be masked away, so the shadow goes on a wrapper. */
+@utility torn-paper-shadow {
+  filter: drop-shadow(0 3px 4px rgb(10 36 99 / 0.22));
+}
+
+/* Punched holes along the top of a notebook page. */
+@utility bg-notebook-holes {
+  background-image: radial-gradient(
+    circle,
+    var(--color-rose) 0 7px,
+    transparent 7.5px
+  );
+  background-size: 34px 100%;
+  background-repeat: space no-repeat;
+}
+
+/* Rounded bumps above the footer. */
+@utility scalloped-top {
+  position: relative;
+  &::before {
+    content: "";
+    position: absolute;
+    inset-inline: 0;
+    bottom: 100%;
+    height: 14px;
+    background: radial-gradient(
+        49% 100% at 50% 100%,
+        var(--color-navy) 98%,
+        transparent
+      )
+      0 0 / 180px 100% repeat-x;
+  }
+}
+
+/* Light celeste marker stroke under a title. */
+@utility highlight {
+  background: linear-gradient(
+      transparent 62%,
+      color-mix(in srgb, var(--color-celeste) 45%, white) 62%,
+      color-mix(in srgb, var(--color-celeste) 45%, white) 88%,
+      transparent 88%
+    ) -0.3em
+    0 / calc(100% + 0.3em) 100% no-repeat;
+}
+
+/* Cards that fade and shrink as they leave the center of the viewport, so the one in view stands out.
+   Without scroll-driven animations or with reduced motion they are plain, static cards. */
+@keyframes in-focus {
+  0% {
+    opacity: 0.28;
+    scale: 0.94;
+  }
+  38%,
+  62% {
+    opacity: 1;
+    scale: 1;
+  }
+  100% {
+    opacity: 0.28;
+    scale: 0.94;
+  }
+}
+
+@utility focus-card {
+  scroll-snap-align: center;
+  scroll-snap-stop: always;
+  @supports (animation-timeline: view()) {
+    @media (prefers-reduced-motion: no-preference) {
+      animation: in-focus linear both;
+      animation-timeline: view();
+      animation-range: cover 0% cover 100%;
+    }
+  }
+}
+
+/* A card that enters the page slides in from the right. */
+@keyframes card-enter {
+  from {
+    opacity: 0;
+    translate: 28px 0;
+  }
+}
+
+@utility card-enter {
+  @media (prefers-reduced-motion: no-preference) {
+    animation: card-enter 220ms ease both;
+  }
+}
+
+/* The site's keyboard focus outline. Inset or differently colored outlines stay inline where the default does not fit. */
+@utility focus-ring {
+  @apply focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue;
+}
+
+@layer base {
+  /* Side gutter of page-width; the floating header lines up with it too. From 2xl it also caps the content at 96rem.
+     --mobile-header-height: the header below lg, a 64px bar plus the 2px bottom border. The bar, the menu panel
+     (and the notch that points at its button) and the scroll padding all derive from it. */
+  :root {
+    --mobile-header-height: 4.125rem;
+    --page-gutter: 1rem;
+    @variant lg {
+      --page-gutter: 2.5rem;
+    }
+    @variant xl {
+      --page-gutter: 5rem;
+    }
+    @variant 2xl {
+      /* Past 96rem + 2 gutters the content stops growing. vw, not %: a % would resolve against each consumer's own
+         container (the floating header sits inside padding), and a var must give every one the same gutter.
+         It includes the scrollbar, so the cap is a few pixels narrower, equally for all. */
+      --page-gutter: max(12rem, calc((100vw - 96rem) / 2));
+    }
+  }
+
+  *,
+  ::before,
+  ::after {
+    border-color: var(--color-navy);
+  }
+
+  body {
+    @apply bg-notebook-grid font-sans text-body text-ink;
+  }
+
+  /* Pages that render <ScrollSnap /> settle on their sections; the footer is the last stop. */
+  html[data-scroll-snap] {
+    scroll-snap-type: y mandatory;
+  }
+
+  /* A pencil whose tip is the hotspot replaces the default arrow; links, buttons and fields keep their usual cursor. */
+  :root {
+    --cursor-pencil:
+      url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='32' height='32' viewBox='0 0 32 32'%3E%3Cg transform='translate(16 16) rotate(-45)' stroke='%230a2463' stroke-width='1.5' stroke-linejoin='round'%3E%3Cpath d='M-12-4h22v8h-22z' fill='%23f5b700'/%3E%3Cpath d='M10-4h3.5a1.5 1.5 0 0 1 1.5 1.5v5a1.5 1.5 0 0 1-1.5 1.5H10z' fill='%23f2638f'/%3E%3Cpath d='M-12-4-19.5 0-12 4z' fill='%23f3d9a4'/%3E%3Cpath d='M-16.5-1.6-19.5 0-16.5 1.6z' fill='%230a2463'/%3E%3C/g%3E%3C/svg%3E")
+        2 30,
+      auto;
+  }
+
+  html {
+    cursor: var(--cursor-pencil);
+  }
+
+  /* Tailwind v4 leaves buttons with the default cursor. */
+  button:not(:disabled) {
+    cursor: pointer;
+  }
+
+  /* While the pencil draws on the home page, dragging across text must not select it. */
+  html[data-doodling] {
+    user-select: none;
+  }
+
+  /* The inherited pencil would hide the text cursor that tells a field takes typing. */
+  input:not(
+    [type="checkbox"],
+    [type="radio"],
+    [type="range"],
+    [type="color"],
+    [type="file"]
+  ),
+  textarea {
+    cursor: text;
+  }
+
+  /* The search field's clear button, drawn in the brand color with the same hover and press as other controls. */
+  input[type="search"]::-webkit-search-cancel-button {
+    appearance: none;
+    width: 1.125rem;
+    height: 1.125rem;
+    cursor: pointer;
+    background-color: var(--color-navy);
+    mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2.5' stroke-linecap='round'%3E%3Cpath d='M18 6 6 18M6 6l12 12'/%3E%3C/svg%3E")
+      center / contain no-repeat;
+    transition:
+      background-color 150ms,
+      scale 150ms;
+  }
+
+  input[type="search"]::-webkit-search-cancel-button:hover {
+    background-color: var(--color-blue);
+  }
+
+  input[type="search"]::-webkit-search-cancel-button:active {
+    scale: 0.85;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    ::before,
+    ::after {
+      transition-duration: 0.01ms !important;
+    }
+  }
+}
+
+/* /ingresar: both halves rest on the same tint; from lg the half with focus turns white with a celeste top bar and the other
+   one dims. Colors only, so nothing moves or resizes. */
+.access-side {
+  background-color: var(--color-surface);
+  transition:
+    background-color 250ms,
+    box-shadow 250ms;
+}
+.access-title,
+.access-cta {
+  transition:
+    color 250ms,
+    box-shadow 250ms,
+    translate 150ms;
+}
+/* The focus look needs both halves side by side; below lg the halves are tabs, one at a time. */
+@media (min-width: 64rem) {
+  .access-side:focus-within {
+    background-color: white;
+    box-shadow: inset 0 6px 0 var(--color-celeste);
+  }
+  .access-panel:has(.access-side-login:focus-within) .access-side-signup,
+  .access-panel:has(.access-side-signup:focus-within) .access-side-login {
+    background-color: var(--color-dimmed);
+  }
+  .access-panel:has(.access-side-login:focus-within)
+    .access-side-signup
+    .access-title,
+  .access-panel:has(.access-side-signup:focus-within)
+    .access-side-login
+    .access-title {
+    color: var(--color-muted);
+  }
+  .access-panel:has(.access-side-login:focus-within)
+    .access-side-signup
+    .access-cta,
+  .access-panel:has(.access-side-signup:focus-within)
+    .access-side-login
+    .access-cta {
+    box-shadow: none;
+  }
+}
+/* Below lg, switching tabs slides the shown half in from the side of its tab: the login from the left, the sign-up
+   from the right. Hiding a half with display: none restarts its animation on every switch. */
+@keyframes access-from-left {
+  from {
+    opacity: 0;
+    translate: -24px 0;
+  }
+}
+@keyframes access-from-right {
+  from {
+    opacity: 0;
+    translate: 24px 0;
+  }
+}
+@media (width < 64rem) and (prefers-reduced-motion: no-preference) {
+  .access-panel[data-switched] .access-side-login {
+    animation: access-from-left 220ms ease both;
+  }
+  .access-panel[data-switched] .access-side-signup {
+    animation: access-from-right 220ms ease both;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .access-side,
+  .access-title,
+  .access-cta {
+    transition: none;
+  }
+}
+
+/* A modal sheet (the phone's filters) freezes the page behind it. */
+body:has(dialog[open]) {
+  overflow: hidden;
+}
+
+/* The quantity list (QuantitySelect) in the site's look where the browser lets a select be styled (base-select);
+   elsewhere these rules do not apply and it stays the native list. The select itself is invisible over the number:
+   only its list shows. Separate rules, so a browser that does not know ::picker(select) still reads the rest. */
+.quantity-select {
+  appearance: base-select;
+}
+.quantity-select::picker(select) {
+  appearance: base-select;
+  margin-block: 8px;
+  max-height: min(18rem, 60dvh);
+  min-width: 7rem;
+  padding: 8px;
+  border: 2px solid var(--color-navy);
+  border-radius: var(--radius-md);
+  background: white;
+  box-shadow: var(--shadow-hard-sm);
+  color: var(--color-ink);
+  font: 600 1rem/1.25 var(--font-sans);
+  scrollbar-width: thin;
+  scrollbar-color: var(--color-line) transparent;
+}
+.quantity-select option {
+  justify-content: center;
+  padding: 10px 16px;
+  border-radius: var(--radius-sm);
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+}
+.quantity-select option::checkmark {
+  display: none;
+}
+.quantity-select option:hover,
+.quantity-select option:focus-visible {
+  outline: none;
+  background: var(--color-surface);
+}
+.quantity-select option:checked {
+  background: color-mix(in srgb, var(--color-celeste) 15%, white);
+  color: var(--color-navy);
+  font-weight: 700;
+}

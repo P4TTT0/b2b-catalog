@@ -1,0 +1,32 @@
+# local agent tool folder of a dev
+.atl/
+
+# dependencies
+/node_modules
+
+# next.js
+/.next/
+/out/
+
+# testing
+/coverage
+
+# env files
+.env*
+!.env.example
+
+# vercel
+.vercel
+
+# typescript
+*.tsbuildinfo
+next-env.d.ts
+
+# misc
+.DS_Store
+
+# Ventas 32 agent: per-machine config (holds the token), state and log
+/ventas32-agent/config.json
+/ventas32-agent/*.log
+/ventas32-agent/*.old
+/ventas32-agent/last-*.json

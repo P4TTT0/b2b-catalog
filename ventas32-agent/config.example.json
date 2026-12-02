@@ -1,0 +1,6 @@
+{
+  "dataDir": "C:\\shared\\VENTAS\\US01",
+  "files": ["FRGVLP00.DBF", "FTGVAR00.DBF", "FTFFCC00.DBF", "FTFFCCSR.DBF"],
+  "url": "https://example.com/api/ventas32/sync",
+  "token": "the value of VENTAS32_SYNC_TOKEN"
+}

@@ -1,0 +1,50 @@
+name: Deploy
+
+# Production only. There is a single Supabase project (production), so a PR preview would run
+# unmerged code against production data. Never add pull_request or pull_request_target: they
+# would expose the Vercel token to PR code.
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# Deploys never overlap and are never cancelled halfway.
+concurrency:
+  group: deploy-production
+  cancel-in-progress: false
+
+env:
+  VERCEL_ORG_ID: ${{ vars.VERCEL_ORG_ID }}
+  VERCEL_PROJECT_ID: ${{ vars.VERCEL_PROJECT_ID }}
+
+jobs:
+  deploy:
+    # Skipped until the repository variables exist. The secrets context is not available in a
+    # job-level if, so the ids are variables and only the token is a secret. The ref check stops
+    # a manual run from deploying another branch to production.
+    if: vars.VERCEL_ORG_ID != '' && vars.VERCEL_PROJECT_ID != '' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: package.json
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: npm install --global vercel@68.0.0
+      # The CLI reads VERCEL_TOKEN from the environment. It is set only on these steps, so
+      # dependency install scripts never see it.
+      - run: vercel pull --yes --environment=production
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+      - run: vercel build --prod
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+      - run: vercel deploy --prebuilt --prod
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}

@@ -1,0 +1,4 @@
+# Both ship prebuilt binaries as optional dependencies; their install scripts are only a fallback.
+allowBuilds:
+  sharp: false
+  unrs-resolver: false
