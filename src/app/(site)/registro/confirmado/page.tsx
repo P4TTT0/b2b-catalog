@@ -62,7 +62,7 @@ async function Message({ searchParams }: Pick<Props, "searchParams">) {
 
 function RegisterLink() {
   return (
-    <Link className="font-bold underline" href="/ingresar">
+    <Link className="inline-link" href="/ingresar">
       Volvé a registrarte
     </Link>
   );

@@ -3,14 +3,7 @@ import { beforeEach, expect, test, vi } from "vitest";
 
 import type { SiteSettings } from "@/settings/siteSettings";
 
-import type { Viewer } from "@/auth/viewer";
-
-import { AccountLinks, FooterContact } from "./Footer";
-
-vi.mock("next/navigation", () => ({
-  usePathname: () => "/categorias",
-  useSearchParams: () => new URLSearchParams(),
-}));
+import { EmailLink, Footer, InstagramLink } from "./Footer";
 
 const mocks = vi.hoisted(() => ({
   settings: {} as SiteSettings,
@@ -31,8 +24,22 @@ beforeEach(() => {
   };
 });
 
+test("the footer leads only to the catalog: the account and the cart live in the header", () => {
+  render(<Footer />);
+
+  expect(
+    screen.getAllByRole("link").map((link) => link.getAttribute("href")),
+  ).toEqual(["/categorias"]);
+  screen.getByRole("link", { name: "Ver catálogo" });
+});
+
 test("the footer links the email and the Instagram profile, which opens in a new tab", async () => {
-  render(await FooterContact());
+  render(
+    <>
+      {await EmailLink()}
+      {await InstagramLink()}
+    </>,
+  );
 
   expect(
     screen
@@ -49,44 +56,23 @@ test("the footer links the email and the Instagram profile, which opens in a new
   expect(instagram.getAttribute("rel")).toContain("noopener");
 });
 
-test("without an Instagram username the footer shows no Instagram link", async () => {
+test("without an Instagram username the footer shows no Instagram link and no separator", async () => {
   mocks.settings.instagram = null;
 
-  render(await FooterContact());
+  const { container } = render(await InstagramLink());
 
-  screen.getByRole("link", { name: "ventas@lionel.example" });
-  expect(screen.queryByRole("link", { name: /Instagram/ })).toBeNull();
+  expect(container.innerHTML).toBe("");
 });
 
 test("when the settings cannot be read the footer has no contact instead of failing", async () => {
   mocks.failing = true;
 
-  const { container } = render(await FooterContact());
+  const { container } = render(
+    <>
+      {await EmailLink()}
+      {await InstagramLink()}
+    </>,
+  );
 
   expect(container.innerHTML).toBe("");
-});
-
-const accountLinks = async (viewer: Viewer) => {
-  render(await AccountLinks({ viewer: Promise.resolve(viewer) }));
-  return screen.getAllByRole("link").map((link) => link.textContent);
-};
-
-test("a guest's account column offers logging in or signing up", async () => {
-  expect(await accountLinks({ kind: "guest" })).toEqual([
-    "Ingresá o registrate",
-    "Tu pedido",
-  ]);
-});
-
-test("a signed-in client's account column offers no login or sign-up", async () => {
-  expect(
-    await accountLinks({
-      kind: "user",
-      client: { status: "approved", businessName: "Librería San Martín" },
-    }),
-  ).toEqual(["Mis pedidos", "Tu pedido"]);
-});
-
-test("the admin's account column leads to the panel", async () => {
-  expect(await accountLinks({ kind: "admin" })).toEqual(["Panel", "Tu pedido"]);
 });

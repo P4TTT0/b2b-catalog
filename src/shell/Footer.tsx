@@ -3,66 +3,53 @@ import Image from "next/image";
 import Link from "next/link";
 import { Suspense } from "react";
 
-import type { Viewer } from "@/auth/viewer";
 import { findSiteSettings, instagramUrl } from "@/settings/siteSettings";
 
 import { InstagramIcon } from "@/ui/InstagramIcon";
 
-import { NEWS_HREF, OFFERS_HREF } from "@/catalog/listingQuery";
+// Celeste, not the site's blue: blue on navy would not show, neither on hover nor as the focus outline.
+const focus =
+  "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-celeste";
 
-import { LogInLink } from "./LogInLink";
+// White on navy with a celeste hard shadow; it rises a little on hover.
+const pressable =
+  "flex h-11 items-center justify-center rounded-md border-2 border-navy bg-white font-bold text-navy shadow-[3px_3px_0_var(--color-celeste)] transition-[translate,box-shadow] hover:-translate-y-0.5 hover:shadow-[4px_5px_0_var(--color-celeste)] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-celeste";
 
-const linkClasses = "transition-colors hover:text-celeste";
-
-const catalogLinks = [
-  { href: NEWS_HREF, label: "Novedades" },
-  { href: "/categorias", label: "Categorías" },
-  { href: OFFERS_HREF, label: "Ofertas" },
-];
-
-export function Footer({ viewer }: { viewer: Promise<Viewer> }) {
+// One compact band: the brand, the way into the catalog and the Instagram; under it the copyright and the email. The
+// account and the cart live in the header.
+export function Footer() {
   return (
     <footer className="scalloped-top snap-end snap-always bg-navy text-white">
-      <div className="page-width flex flex-col gap-7 pt-10 pb-8 lg:pt-12 lg:pb-7">
-        <div className="grid grid-cols-2 gap-8 lg:grid-cols-[2fr_1fr_1fr]">
-          <div className="col-span-2 flex flex-col gap-3.5 lg:col-span-1">
-            <span className="flex items-center gap-3">
-              <Image
-                src="/brand/mark-white.svg"
-                alt=""
-                width={52}
-                height={50}
-                className="flex-none"
-              />
-              <span className="text-2xl font-bold tracking-tight">
-                Distribuidora Lionel
-              </span>
+      <div className="page-width flex flex-col gap-6 pt-8 pb-6">
+        <div className="flex flex-col items-center gap-6 sm:flex-row sm:justify-between">
+          <span className="flex items-center gap-2.5">
+            <Image
+              src="/brand/mark-white.svg"
+              alt=""
+              width={36}
+              height={35}
+              className="flex-none"
+            />
+            <span className="text-lg font-bold tracking-tight">
+              Distribuidora Lionel
             </span>
-            <p className="max-w-80 text-divider">
-              Detrás de cada pedido hay una familia con más de 25 años de
-              experiencia en el rubro.
-            </p>
-          </div>
-          <nav aria-label="Catálogo" className="flex flex-col gap-2.5">
-            <span className="font-bold text-celeste">Catálogo</span>
-            {catalogLinks.map(({ href, label }) => (
-              <Link key={href} href={href} className={linkClasses}>
-                {label}
-              </Link>
-            ))}
-          </nav>
-          <nav aria-label="Tu cuenta" className="flex flex-col gap-2.5">
-            <span className="font-bold text-celeste">Tu cuenta</span>
-            {/* The viewer is runtime data: until it resolves only the order link, which every viewer has, shows. */}
-            <Suspense fallback={<OrderLink />}>
-              <AccountLinks viewer={viewer} />
+          </span>
+          <div className="flex items-center gap-4">
+            <Link href="/categorias" className={`${pressable} px-4`}>
+              Ver catálogo
+            </Link>
+            <Suspense fallback={null}>
+              <InstagramLink />
             </Suspense>
-          </nav>
+          </div>
         </div>
-        <div className="flex flex-col-reverse gap-4 border-t border-white/20 pt-5 sm:flex-row sm:items-center sm:justify-between">
-          <p className="text-small text-divider">© Distribuidora Lionel</p>
+        <div className="flex flex-col items-center gap-2 border-t border-white/15 pt-4 text-center text-small text-divider lg:flex-row lg:justify-between lg:text-left">
+          <p>
+            © Distribuidora Lionel · Detrás de cada pedido hay una familia con
+            más de 25 años de experiencia en el rubro.
+          </p>
           <Suspense fallback={null}>
-            <FooterContact />
+            <EmailLink />
           </Suspense>
         </div>
       </div>
@@ -70,58 +57,37 @@ export function Footer({ viewer }: { viewer: Promise<Viewer> }) {
   );
 }
 
-function OrderLink() {
-  return (
-    <Link href="/pedido" className={linkClasses}>
-      Tu pedido
-    </Link>
-  );
-}
-
-// The same way into the account the header offers: the login for a guest, the orders (the panel for the admin) after it.
-export async function AccountLinks({ viewer }: { viewer: Promise<Viewer> }) {
-  const current = await viewer;
+// The separator goes with the button: without an Instagram username neither shows.
+export async function InstagramLink() {
+  const settings = await findSiteSettings();
+  if (!settings?.instagram) return null;
   return (
     <>
-      {current.kind === "guest" ? (
-        <LogInLink className={linkClasses}>Ingresá o registrate</LogInLink>
-      ) : (
-        <Link
-          href={current.kind === "admin" ? "/admin" : "/pedidos"}
-          className={linkClasses}
-        >
-          {current.kind === "admin" ? "Panel" : "Mis pedidos"}
-        </Link>
-      )}
-      <OrderLink />
+      <span aria-hidden="true" className="h-7 w-px bg-white/30" />
+      <a
+        href={instagramUrl(settings.instagram)}
+        target="_blank"
+        rel="noopener noreferrer"
+        aria-label="Instagram de Distribuidora Lionel (se abre en otra pestaña)"
+        className={`${pressable} w-11`}
+      >
+        <InstagramIcon className="size-5" />
+      </a>
     </>
   );
 }
 
-export async function FooterContact() {
+// If the settings cannot be read the footer goes on without it.
+export async function EmailLink() {
   const settings = await findSiteSettings();
   if (!settings) return null;
-  const { email, instagram } = settings;
   return (
-    <div className="flex items-center gap-2">
-      <a
-        href={`mailto:${email}`}
-        className="flex min-h-10 items-center gap-2 text-small transition-colors hover:text-celeste"
-      >
-        <Mail aria-hidden="true" className="size-4 flex-none" />
-        {email}
-      </a>
-      {instagram && (
-        <a
-          href={instagramUrl(instagram)}
-          target="_blank"
-          rel="noopener noreferrer"
-          aria-label="Instagram de Distribuidora Lionel (se abre en otra pestaña)"
-          className="flex size-10 flex-none items-center justify-center rounded-md transition-colors hover:text-celeste focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-celeste"
-        >
-          <InstagramIcon className="size-5" />
-        </a>
-      )}
-    </div>
+    <a
+      href={`mailto:${settings.email}`}
+      className={`flex min-h-10 items-center gap-2 rounded-sm transition-colors hover:text-celeste ${focus}`}
+    >
+      <Mail aria-hidden="true" className="size-4 flex-none" />
+      {settings.email}
+    </a>
   );
 }

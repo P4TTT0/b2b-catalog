@@ -36,7 +36,7 @@ export function OrderDocument({
       {/* The client's goes to the home page, not back in history: that would land on the cart, now empty. */}
       <Link
         href={admin ? "/admin/pedidos" : "/"}
-        className="-mb-2 flex min-h-11 items-center gap-2 self-start font-bold text-navy underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-blue lg:-mb-4"
+        className="-mb-2 flex min-h-11 items-center gap-2 self-start font-bold text-navy transition-colors hover:text-blue focus-visible:outline-2 focus-visible:outline-blue lg:-mb-4"
       >
         <ArrowLeft aria-hidden="true" className="size-5" />
         {admin ? "Volver a los pedidos" : "Volver al inicio"}

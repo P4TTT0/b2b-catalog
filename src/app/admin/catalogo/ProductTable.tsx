@@ -217,7 +217,7 @@ function SelectionBar({
       <button
         type="button"
         onClick={onClear}
-        className={`ml-auto min-h-11 rounded-sm font-bold underline ${focus}`}
+        className="ml-auto min-h-11 rounded-sm font-bold transition-colors hover:text-celeste focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-celeste"
       >
         Quitar selección
       </button>
@@ -421,7 +421,7 @@ export function ProductTable({
                         aria-current={
                           selected === row.code ? "true" : undefined
                         }
-                        className={`rounded-sm font-bold text-navy hover:underline ${focus}`}
+                        className="text-navy inline-link"
                       >
                         {row.name}
                       </LoadingLink>
