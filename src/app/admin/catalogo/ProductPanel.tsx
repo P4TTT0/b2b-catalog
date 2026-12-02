@@ -437,7 +437,7 @@ function ProductForm({
                 <button
                   type="button"
                   onClick={() => update({ categoryId: suggested.id })}
-                  className={`rounded-sm font-bold text-navy underline ${focus}`}
+                  className="text-navy inline-link"
                 >
                   Usar
                 </button>

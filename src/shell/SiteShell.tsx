@@ -23,7 +23,7 @@ export function SiteShell({ children }: { children: ReactNode }) {
       <div className="flex flex-1 flex-col pb-24">
         <CartSnapshotProvider snapshot={cart}>{children}</CartSnapshotProvider>
       </div>
-      <Footer viewer={viewer} />
+      <Footer />
     </>
   );
 }

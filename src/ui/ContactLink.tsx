@@ -8,7 +8,7 @@ export async function ContactLink() {
     return <span className="font-bold">nuestro email de contacto</span>;
   }
   return (
-    <a className="font-bold underline" href={`mailto:${settings.email}`}>
+    <a className="inline-link" href={`mailto:${settings.email}`}>
       {settings.email}
     </a>
   );
