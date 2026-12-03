@@ -161,7 +161,8 @@ function Hero() {
         <h1 className="text-hero text-navy">
           Todo para tu librería, en un solo pedido.
         </h1>
-        <p className="text-navy">
+        {/* Narrower than the heading: on a notebook-width panel one long line reaches the pencil tips. */}
+        <p className="text-navy lg:max-w-md">
           Más de 25 años acompañando a librerías, papelerías y emprendedores.
         </p>
         {/* One row always: on phones the buttons slim down, and below about 340 px their labels wrap instead. */}
