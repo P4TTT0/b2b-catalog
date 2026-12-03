@@ -483,11 +483,20 @@ body:has(dialog[open]) {
 .quantity-select {
   appearance: base-select;
 }
+/* The list opens under the whole stepper, as wide as it, not only under the number: the stepper is the anchor,
+   scoped so each stepper on the page anchors its own list. */
+.quantity-stepper {
+  anchor-name: --quantity-stepper;
+  anchor-scope: --quantity-stepper;
+}
 .quantity-select::picker(select) {
   appearance: base-select;
-  margin-block: 8px;
+  position-anchor: --quantity-stepper;
+  position-area: block-end;
+  position-try-fallbacks: flip-block;
+  width: anchor-size(width);
+  margin: 8px 0;
   max-height: min(18rem, 60dvh);
-  min-width: 7rem;
   padding: 8px;
   border: 2px solid var(--color-navy);
   border-radius: var(--radius-md);

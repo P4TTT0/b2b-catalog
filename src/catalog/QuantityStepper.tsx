@@ -35,7 +35,7 @@ export function QuantityStepper({
     <div
       role="group"
       aria-labelledby={labelledBy}
-      className={`flex items-center overflow-hidden rounded-md border-2 bg-white ${
+      className={`quantity-stepper flex items-center overflow-hidden rounded-md border-2 bg-white ${
         compact ? "h-[34px] w-27" : "h-14"
       }`}
     >

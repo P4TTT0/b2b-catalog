@@ -28,11 +28,14 @@ export function ProductRail({
   id,
   title,
   href,
+  linkLabel,
   products,
 }: {
   id: string;
   title: string;
   href: string;
+  // Replaces "Ver todas", which reads right only after a feminine plural title.
+  linkLabel?: string;
   products: Product[];
 }) {
   const list = useRef<HTMLUListElement>(null);
@@ -103,9 +106,13 @@ export function ProductRail({
             href={href}
             className={`${buttonClasses("secondary")} relative whitespace-nowrap max-sm:px-3 md:mr-2`}
           >
-            Ver todas
-            {/* Two rails on the page: the hidden part tells their links apart. */}
-            <span className="sr-only"> las {title.toLowerCase()}</span>
+            {linkLabel ?? (
+              <>
+                Ver todas
+                {/* Two rails on the page: the hidden part tells their links apart. */}
+                <span className="sr-only"> las {title.toLowerCase()}</span>
+              </>
+            )}
           </Link>
           <RailButton
             label={`${title}: anteriores`}

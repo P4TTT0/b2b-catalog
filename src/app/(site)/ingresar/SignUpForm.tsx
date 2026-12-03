@@ -71,7 +71,8 @@ export function SignUpForm({ contact }: { contact: ReactNode }) {
               </HelpTip>
             }
           />
-          {state.status === "failed" && (
+          {/* Gone while a new attempt is on its way: it speaks of the previous one. */}
+          {state.status === "failed" && !pending && (
             <Alert title="No pudimos crear tu cuenta.">
               <p>
                 Si tu comercio ya está registrado, ingresá o recuperá tu
