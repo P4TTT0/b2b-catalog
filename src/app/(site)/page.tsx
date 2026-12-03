@@ -4,7 +4,9 @@ import Link from "next/link";
 import { Suspense, use, type ReactNode } from "react";
 import { preload } from "react-dom";
 
-import { getNews, getOffers } from "@/catalog/home";
+import { getCategories } from "@/catalog/categories";
+import { CategoryGrid } from "@/catalog/CategoryGrid";
+import { getCatalogSample, getNews, getOffers } from "@/catalog/home";
 import { NEWS_HREF, OFFERS_HREF } from "@/catalog/listingQuery";
 import type { Product } from "@/catalog/product";
 import { ProductRail, ProductRailSkeleton } from "@/catalog/ProductRail";
@@ -48,6 +50,12 @@ export default function HomePage() {
         }
       >
         <OffersSection products={offers} />
+      </Suspense>
+      <Suspense>
+        <CatalogSampleSection news={news} offers={offers} />
+      </Suspense>
+      <Suspense>
+        <CategoriesSection />
       </Suspense>
       <Suspense>
         <OrganizationData />
@@ -104,6 +112,42 @@ function OffersSection({ products }: { products: Promise<Product[]> }) {
         href={OFFERS_HREF}
         products={offers}
       />
+    </OffersBand>
+  );
+}
+
+// With news or offers missing the home would be short of products: a sample of the catalog fills in.
+async function CatalogSampleSection({
+  news,
+  offers,
+}: {
+  news: Promise<Product[]>;
+  offers: Promise<Product[]>;
+}) {
+  const [newsList, offersList] = await Promise.all([news, offers]);
+  if (newsList.length > 0 && offersList.length > 0) return null;
+  const sample = await getCatalogSample();
+  if (sample.length === 0) return null;
+  return (
+    <OffersBand>
+      <ProductRail
+        id="catalog-sample"
+        title="Conocé nuestros productos"
+        href="/categorias"
+        linkLabel="Ver catálogo"
+        products={sample}
+      />
+    </OffersBand>
+  );
+}
+
+// Always last: the way into the catalog, whatever the rails above show. The nav already loaded the same list.
+async function CategoriesSection() {
+  const categories = await getCategories();
+  if (categories.length === 0) return null;
+  return (
+    <OffersBand>
+      <CategoryGrid categories={categories} />
     </OffersBand>
   );
 }
