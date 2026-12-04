@@ -24,13 +24,10 @@ beforeEach(() => {
   };
 });
 
-test("the footer leads only to the catalog: the account and the cart live in the header", () => {
+test("the footer has no links of its own: the catalog, the account and the cart live in the header", () => {
   render(<Footer />);
 
-  expect(
-    screen.getAllByRole("link").map((link) => link.getAttribute("href")),
-  ).toEqual(["/categorias"]);
-  screen.getByRole("link", { name: "Ver catálogo" });
+  expect(screen.queryAllByRole("link")).toEqual([]);
 });
 
 test("the footer links the email and the Instagram profile, which opens in a new tab", async () => {
@@ -56,7 +53,7 @@ test("the footer links the email and the Instagram profile, which opens in a new
   expect(instagram.getAttribute("rel")).toContain("noopener");
 });
 
-test("without an Instagram username the footer shows no Instagram link and no separator", async () => {
+test("without an Instagram username the footer shows no Instagram link", async () => {
   mocks.settings.instagram = null;
 
   const { container } = render(await InstagramLink());
