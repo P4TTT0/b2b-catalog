@@ -113,7 +113,7 @@ export function AddNameRow({
       <button
         type="button"
         onClick={close}
-        className={`h-11 rounded-md px-3 font-semibold text-navy underline ${focus}`}
+        className={`h-11 rounded-md px-3 font-semibold text-navy transition-colors hover:text-blue ${focus}`}
       >
         Cancelar
       </button>

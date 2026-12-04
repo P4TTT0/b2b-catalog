@@ -5,8 +5,18 @@ import type { Product } from "@/catalog/product";
 
 import HomePage from "./page";
 
-const home = vi.hoisted(() => ({ getNews: vi.fn(), getOffers: vi.fn() }));
+const home = vi.hoisted(() => ({
+  getNews: vi.fn(),
+  getOffers: vi.fn(),
+  getCatalogSample: vi.fn(),
+}));
 vi.mock("@/catalog/home", () => home);
+vi.mock("@/catalog/categories", () => ({
+  getCategories: async () => [
+    { slug: "escolar", name: "Escolar", icon: "tag", accent: "sky" },
+    { slug: "oficina", name: "Oficina", icon: "pen", accent: "pink" },
+  ],
+}));
 
 // jsdom has no matchMedia, which the home page's sketching reads on mount.
 vi.stubGlobal("matchMedia", () => ({ matches: false }));
@@ -25,6 +35,7 @@ function products(prefix: string, count: number): Product[] {
 beforeEach(() => {
   home.getNews.mockResolvedValue(products("Novedad", 3));
   home.getOffers.mockResolvedValue(products("Oferta", 2));
+  home.getCatalogSample.mockResolvedValue(products("Catalogo", 4));
 });
 
 // The rails suspend until their promises resolve: act has to be awaited.
@@ -52,4 +63,36 @@ test("a rail with no products is not rendered", async () => {
 
   await screen.findByRole("region", { name: "Ofertas" });
   expect(screen.queryByRole("region", { name: "Novedades" })).toBeNull();
+});
+
+test("with news and offers there is no catalog sample, and the categories close the page", async () => {
+  await renderHome();
+
+  await screen.findByRole("region", { name: "Ofertas" });
+  expect(
+    screen.queryByRole("region", { name: "Conocé nuestros productos" }),
+  ).toBeNull();
+  const categories = await screen.findByRole("region", {
+    name: "Explorá el catálogo",
+  });
+  expect(
+    within(categories)
+      .getAllByRole("link")
+      .map((link) => link.getAttribute("href")),
+  ).toEqual(["/categorias/escolar", "/categorias/oficina"]);
+});
+
+test("a missing rail brings in a sample of the catalog", async () => {
+  home.getOffers.mockResolvedValue([]);
+  await renderHome();
+
+  const sample = await screen.findByRole("region", {
+    name: "Conocé nuestros productos",
+  });
+  expect(within(sample).getAllByRole("article")).toHaveLength(4);
+  expect(
+    within(sample)
+      .getByRole("link", { name: "Ver catálogo" })
+      .getAttribute("href"),
+  ).toBe("/categorias");
 });

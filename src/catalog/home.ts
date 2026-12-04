@@ -60,3 +60,43 @@ export async function getOffers(): Promise<Product[]> {
     return [];
   }
 }
+
+// The rail the home adds when news or offers are missing, without either: products with a photo first, so the cards are not blank,
+// then the rest to fill the rail.
+export async function getCatalogSample(): Promise<Product[]> {
+  await io();
+  try {
+    const today = argentinaToday();
+    const client = await getCatalogClient();
+    const sample = (withPhoto: boolean, limit: number) => {
+      const query = client
+        .from("products")
+        .select(productCardColumns)
+        .eq("is_active", true)
+        // Not the news or the offers: their own rails already show them.
+        .is("discount_percent", null)
+        .or(`new_until.is.null,new_until.lt.${today}`);
+      return (
+        withPhoto
+          ? query.not("product_images", "is", null)
+          : query.is("product_images", null)
+      )
+        .order("shown_name")
+        .order("code")
+        .limit(limit)
+        .overrideTypes<ProductCardRow[], { merge: false }>();
+    };
+    const withPhoto = await sample(true, railSize);
+    if (withPhoto.error) throw withPhoto.error;
+    let rows = withPhoto.data;
+    if (rows.length < railSize) {
+      const rest = await sample(false, railSize - rows.length);
+      if (rest.error) throw rest.error;
+      rows = [...rows, ...rest.data];
+    }
+    return rows.map((row) => toProduct(row, today, imageUrl));
+  } catch (error) {
+    console.error("Could not load the catalog sample", error);
+    return [];
+  }
+}

@@ -4,7 +4,9 @@ import Link from "next/link";
 import { Suspense, use, type ReactNode } from "react";
 import { preload } from "react-dom";
 
-import { getNews, getOffers } from "@/catalog/home";
+import { getCategories } from "@/catalog/categories";
+import { CategoryGrid } from "@/catalog/CategoryGrid";
+import { getCatalogSample, getNews, getOffers } from "@/catalog/home";
 import { NEWS_HREF, OFFERS_HREF } from "@/catalog/listingQuery";
 import type { Product } from "@/catalog/product";
 import { ProductRail, ProductRailSkeleton } from "@/catalog/ProductRail";
@@ -48,6 +50,12 @@ export default function HomePage() {
         }
       >
         <OffersSection products={offers} />
+      </Suspense>
+      <Suspense>
+        <CatalogSampleSection news={news} offers={offers} />
+      </Suspense>
+      <Suspense>
+        <CategoriesSection />
       </Suspense>
       <Suspense>
         <OrganizationData />
@@ -108,6 +116,42 @@ function OffersSection({ products }: { products: Promise<Product[]> }) {
   );
 }
 
+// With news or offers missing the home would be short of products: a sample of the catalog fills in.
+async function CatalogSampleSection({
+  news,
+  offers,
+}: {
+  news: Promise<Product[]>;
+  offers: Promise<Product[]>;
+}) {
+  const [newsList, offersList] = await Promise.all([news, offers]);
+  if (newsList.length > 0 && offersList.length > 0) return null;
+  const sample = await getCatalogSample();
+  if (sample.length === 0) return null;
+  return (
+    <OffersBand>
+      <ProductRail
+        id="catalog-sample"
+        title="Conocé nuestros productos"
+        href="/categorias"
+        linkLabel="Ver catálogo"
+        products={sample}
+      />
+    </OffersBand>
+  );
+}
+
+// Always last: the way into the catalog, whatever the rails above show. The nav already loaded the same list.
+async function CategoriesSection() {
+  const categories = await getCategories();
+  if (categories.length === 0) return null;
+  return (
+    <OffersBand>
+      <CategoryGrid categories={categories} />
+    </OffersBand>
+  );
+}
+
 function OffersBand({ children }: { children: ReactNode }) {
   return <div className="page-width snap-center snap-always">{children}</div>;
 }
@@ -117,6 +161,7 @@ const ROW_MEDIA = "(width < 64rem)";
 const FAN_MEDIA = "(width >= 64rem)";
 
 // From xl the panel has a fixed height and the fan is sized from it, so a wider screen widens the panel without stretching the fan.
+// On short screens (a 768 px laptop) that height gives way to the viewport, minus the header and a bottom margin like the top one.
 // Below lg a row of upright pencils is the panel's bottom edge instead. One <picture>, so each screen downloads only its photo.
 function Hero() {
   const {
@@ -155,13 +200,14 @@ function Hero() {
   });
 
   return (
-    <section className="relative overflow-hidden rounded-lg bg-crumpled-sky px-5 pt-8 lg:px-14 lg:py-10 xl:flex xl:h-136 xl:items-center xl:py-0">
+    <section className="relative overflow-hidden rounded-lg bg-crumpled-sky px-5 pt-8 lg:px-14 lg:py-10 xl:flex xl:h-[clamp(25rem,100svh-8.75rem,34rem)] xl:items-center xl:py-0">
       <div className="relative z-10 flex flex-col items-center gap-4 text-center md:gap-5 lg:max-w-[50%] lg:items-start lg:text-left xl:max-w-150">
         {/* From lg to xl the text takes half the panel and the fan is smaller, so they do not overlap. */}
         <h1 className="text-hero text-navy">
           Todo para tu librería, en un solo pedido.
         </h1>
-        <p className="text-navy">
+        {/* Narrower than the heading: on a notebook-width panel one long line reaches the pencil tips. */}
+        <p className="text-navy lg:max-w-md">
           Más de 25 años acompañando a librerías, papelerías y emprendedores.
         </p>
         {/* One row always: on phones the buttons slim down, and below about 340 px their labels wrap instead. */}

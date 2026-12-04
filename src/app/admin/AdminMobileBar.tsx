@@ -18,6 +18,8 @@ import { useId } from "react";
 import { logOut } from "@/shell/actions";
 import { useDisclosure } from "@/shell/useDisclosure";
 
+import { countBadge } from "@/ui/countBadge";
+
 import { adminSection } from "./adminSection";
 
 // The light hover is only for inactive items: on the active one it would hide the white text.
@@ -78,7 +80,7 @@ export function AdminMobileBar({ pending }: { pending: number }) {
           <Users aria-hidden="true" className="size-5.5 flex-none" />
           Clientes
           {pending > 0 && (
-            <span className="flex h-5 min-w-5 items-center justify-center rounded-full bg-accent-pink px-1.5 text-small text-white">
+            <span className={countBadge}>
               {pending}
               <span className="sr-only"> pendientes</span>
             </span>

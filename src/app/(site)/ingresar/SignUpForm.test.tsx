@@ -62,6 +62,22 @@ test("after a failed sign-up it shows an alert with the distributor's email", as
   expect(link.getAttribute("href")).toBe(`mailto:${EMAIL}`);
 });
 
+test("a new attempt takes the failure alert away", async () => {
+  vi.mocked(signUp).mockResolvedValue({ status: "failed" });
+  await submitEmail("tienda@example.com");
+  await screen.findByRole("alert");
+
+  const attempt = Promise.withResolvers<{ status: "failed" }>();
+  vi.mocked(signUp).mockReturnValue(attempt.promise);
+  await act(async () => {
+    document.querySelector("form")!.requestSubmit();
+  });
+
+  expect(screen.queryByRole("alert")).toBeNull();
+  // Settled, so the pending action does not hold up the next test's transitions.
+  await act(async () => attempt.resolve({ status: "failed" }));
+});
+
 test("a field error marks the input invalid and links it to the message", async () => {
   vi.mocked(signUp).mockResolvedValue({ error: "Completá este campo." });
 

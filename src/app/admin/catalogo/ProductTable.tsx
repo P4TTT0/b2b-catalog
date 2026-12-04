@@ -4,6 +4,7 @@ import { ImagePlus, SearchX } from "lucide-react";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
 import {
+  type ComponentProps,
   useEffect,
   useOptimistic,
   useRef,
@@ -113,21 +114,20 @@ function Photos({ row }: { row: AdminProductRow }) {
 }
 
 // The track follows the "Mostrar" switch of the catalog filters, in navy so "on" reads at a glance in a long table.
+// Takes the props and ref of a hint trigger (ActionHint), which wraps it in the variants editor.
 export function SoldOutSwitch({
   code,
   checked,
   onToggle,
-  id,
+  ...trigger
 }: {
   code: string;
-  // Lets a visible label point at the switch.
-  id?: string;
   checked: boolean;
   onToggle: () => void;
-}) {
+} & ComponentProps<"button">) {
   return (
     <button
-      id={id}
+      {...trigger}
       type="button"
       role="switch"
       aria-checked={checked}
@@ -217,7 +217,7 @@ function SelectionBar({
       <button
         type="button"
         onClick={onClear}
-        className={`ml-auto min-h-11 rounded-sm font-bold underline ${focus}`}
+        className="ml-auto min-h-11 rounded-sm font-bold transition-colors hover:text-celeste focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-celeste"
       >
         Quitar selección
       </button>
@@ -421,7 +421,7 @@ export function ProductTable({
                         aria-current={
                           selected === row.code ? "true" : undefined
                         }
-                        className={`rounded-sm font-bold text-navy hover:underline ${focus}`}
+                        className="text-navy inline-link"
                       >
                         {row.name}
                       </LoadingLink>

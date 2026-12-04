@@ -105,9 +105,8 @@ test("shows the category, its product count and its products", () => {
   screen.getByText("2 productos");
   expect(screen.getAllByRole("article")).toHaveLength(2);
   expect(
-    (screen.getByRole("combobox", { name: "Ordenar por" }) as HTMLSelectElement)
-      .value,
-  ).toBe("nombre");
+    screen.getByRole("combobox", { name: "Ordenar por" }).textContent,
+  ).toBe("Nombre, de la A a la Z");
   expect(screen.queryByRole("navigation", { name: "Páginas" })).toBeNull();
 });
 
@@ -249,9 +248,8 @@ test("the default order, most relevant, stays out of the links", () => {
   listing({ total: 50, sort: "relevantes" });
 
   expect(
-    (screen.getByRole("combobox", { name: "Ordenar por" }) as HTMLSelectElement)
-      .value,
-  ).toBe("relevantes");
+    screen.getByRole("combobox", { name: "Ordenar por" }).textContent,
+  ).toBe("Más relevantes");
   expect(href("Arte")).toBe("/categorias/arte");
   const pages = within(screen.getByRole("navigation", { name: "Páginas" }));
   expect(
@@ -328,10 +326,14 @@ test("without filters there are no chips", () => {
 
 test("only those who see prices can order by price", () => {
   const { unmount } = listing({ total: 50 });
-  const orders = () =>
-    within(screen.getByRole("combobox", { name: "Ordenar por" }))
+  const orders = () => {
+    fireEvent.click(screen.getByRole("combobox", { name: "Ordenar por" }));
+    const shown = within(screen.getByRole("listbox", { name: "Ordenar por" }))
       .getAllByRole("option")
       .map((option) => option.textContent);
+    fireEvent.keyDown(document.activeElement!, { key: "Escape" });
+    return shown;
+  };
 
   expect(orders()).toEqual([
     "Más relevantes",
@@ -343,6 +345,23 @@ test("only those who see prices can order by price", () => {
   listing({ total: 50, canSeePrices: true });
   expect(orders()).toContain("Menor precio");
   expect(orders()).toContain("Mayor precio");
+});
+
+test("the order list opens on the current order and picking another goes back to the first page", () => {
+  listing({ total: 50, page: 2 });
+
+  fireEvent.click(screen.getByRole("combobox", { name: "Ordenar por" }));
+  const list = within(screen.getByRole("listbox", { name: "Ordenar por" }));
+  expect(list.getByRole("option", { selected: true }).textContent).toBe(
+    "Nombre, de la A a la Z",
+  );
+
+  fireEvent.keyDown(document.activeElement!, { key: "ArrowUp" });
+  fireEvent.keyDown(document.activeElement!, { key: "Enter" });
+  expect(router.push).toHaveBeenLastCalledWith(
+    "/categorias/cuadernos?orden=nuevos",
+  );
+  expect(screen.queryByRole("listbox")).toBeNull();
 });
 
 test("a search titles the page with what was searched and keeps it in every link", () => {

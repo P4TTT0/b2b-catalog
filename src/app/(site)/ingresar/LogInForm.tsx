@@ -77,7 +77,7 @@ export function LogInForm({ contact }: { contact: ReactNode }) {
           />
           <Link
             href="/recuperar"
-            className="self-start text-small font-bold text-navy underline"
+            className="self-start text-small text-navy inline-link"
           >
             ¿Olvidaste tu contraseña?
           </Link>

@@ -222,8 +222,9 @@
     content: "";
     position: absolute;
     inset-inline: 0;
-    bottom: 100%;
-    height: 14px;
+    /* 1px into the footer: on a phone's fractional pixel ratio the edge between the two may round to a hairline gap. */
+    bottom: calc(100% - 1px);
+    height: 15px;
     background: radial-gradient(
         49% 100% at 50% 100%,
         var(--color-navy) 98%,
@@ -244,36 +245,6 @@
     0 / calc(100% + 0.3em) 100% no-repeat;
 }
 
-/* Cards that fade and shrink as they leave the center of the viewport, so the one in view stands out.
-   Without scroll-driven animations or with reduced motion they are plain, static cards. */
-@keyframes in-focus {
-  0% {
-    opacity: 0.28;
-    scale: 0.94;
-  }
-  38%,
-  62% {
-    opacity: 1;
-    scale: 1;
-  }
-  100% {
-    opacity: 0.28;
-    scale: 0.94;
-  }
-}
-
-@utility focus-card {
-  scroll-snap-align: center;
-  scroll-snap-stop: always;
-  @supports (animation-timeline: view()) {
-    @media (prefers-reduced-motion: no-preference) {
-      animation: in-focus linear both;
-      animation-timeline: view();
-      animation-range: cover 0% cover 100%;
-    }
-  }
-}
-
 /* A card that enters the page slides in from the right. */
 @keyframes card-enter {
   from {
@@ -286,6 +257,11 @@
   @media (prefers-reduced-motion: no-preference) {
     animation: card-enter 220ms ease both;
   }
+}
+
+/* A link or link-like button inside text or a form: bold, it changes color on hover and never underlines. */
+@utility inline-link {
+  @apply rounded-sm font-bold transition-colors hover:text-blue focus-ring;
 }
 
 /* The site's keyboard focus outline. Inset or differently colored outlines stay inline where the default does not fit. */
@@ -477,11 +453,20 @@ body:has(dialog[open]) {
 .quantity-select {
   appearance: base-select;
 }
+/* The list opens under the whole stepper, as wide as it, not only under the number: the stepper is the anchor,
+   scoped so each stepper on the page anchors its own list. */
+.quantity-stepper {
+  anchor-name: --quantity-stepper;
+  anchor-scope: --quantity-stepper;
+}
 .quantity-select::picker(select) {
   appearance: base-select;
-  margin-block: 8px;
+  position-anchor: --quantity-stepper;
+  position-area: block-end;
+  position-try-fallbacks: flip-block;
+  width: anchor-size(width);
+  margin: 8px 0;
   max-height: min(18rem, 60dvh);
-  min-width: 7rem;
   padding: 8px;
   border: 2px solid var(--color-navy);
   border-radius: var(--radius-md);
