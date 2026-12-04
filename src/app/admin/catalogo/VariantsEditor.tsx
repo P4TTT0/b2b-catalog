@@ -69,7 +69,6 @@ export function VariantsEditor({
   const [adding, setAdding] = useState("");
   const [addError, setAddError] = useState<string | null>(null);
   const addErrorId = useId();
-  const switchId = useId();
 
   function run(optimistic: Change, task: () => Promise<CatalogResult>) {
     startTransition(async () => {
@@ -160,15 +159,8 @@ export function VariantsEditor({
                     )
                   }
                 />
-                <div className="flex flex-none items-center">
-                  <label
-                    htmlFor={`${switchId}-${variant.id}`}
-                    className="cursor-pointer text-small font-bold text-navy"
-                  >
-                    Agotado
-                  </label>
+                <ActionHint lines={["Agotado"]}>
                   <SoldOutSwitch
-                    id={`${switchId}-${variant.id}`}
                     code={variant.name}
                     checked={variant.soldOut}
                     onToggle={() =>
@@ -182,7 +174,7 @@ export function VariantsEditor({
                       )
                     }
                   />
-                </div>
+                </ActionHint>
                 <ActionHint
                   lines={[
                     "Borra la variante y la saca de los carritos que la tengan. No se puede deshacer.",
