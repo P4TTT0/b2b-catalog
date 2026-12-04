@@ -29,10 +29,10 @@ export function Header({
   return (
     <StickyHeader>
       {/* The sheet: the bar and the account strip share its border and shadow. No overflow-hidden, the menus hang below it;
-          the categories panel is placed against it (relative), and while it is open the floating sheet squares its bottom.
-          The corners square at once as the panel starts unrolling, and round again only once it has rolled back up (the
+          the header panels (HeaderMenu) are placed against it (relative), and while it is open the floating sheet squares its bottom.
+          The corners square at once as a panel starts unrolling, and round again only once it has rolled back up (the
           200 ms delay of the panel). */}
-      <div className="relative border-b-2 bg-paper transition-[border-width,box-shadow,border-radius] [transition-duration:300ms,300ms,0ms] [transition-delay:0ms,0ms,200ms] ease-out has-[[data-categories-open]]:delay-0 lg:group-data-floating:rounded-md lg:group-data-floating:border-2 lg:group-data-floating:shadow-hard-sm lg:group-data-floating:has-[[data-categories-open]]:rounded-b-none">
+      <div className="relative border-b-2 bg-paper transition-[border-width,box-shadow,border-radius] [transition-duration:300ms,300ms,0ms] [transition-delay:0ms,0ms,200ms] ease-out has-[[data-panel-open]]:delay-0 lg:group-data-floating:rounded-md lg:group-data-floating:border-2 lg:group-data-floating:shadow-hard-sm lg:group-data-floating:has-[[data-panel-open]]:rounded-b-none">
         {/* group/row: below lg, while the search panel is open (data-search-open), the field takes the row and the mark,
             the menu button and the cart step aside. */}
         <div className="group/row flex h-[calc(var(--mobile-header-height)-2px)] items-center gap-2 px-(--page-gutter) transition-[padding,height] duration-300 ease-out lg:h-18 lg:gap-3 xl:gap-5 lg:group-data-floating:h-15 lg:group-data-floating:pr-5 lg:group-data-floating:pl-3.5">
