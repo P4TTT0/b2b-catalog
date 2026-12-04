@@ -10,7 +10,6 @@ export type SyncRow = {
   received_at: string;
   ok: boolean;
   error: string | null;
-  unknown_codes: string[];
 };
 
 export type Ventas32Status = {
@@ -26,7 +25,7 @@ export async function getVentas32Status(): Promise<Ventas32Status> {
   const latest = () =>
     client
       .from("ventas32_syncs")
-      .select("received_at, ok, error, unknown_codes")
+      .select("received_at, ok, error")
       .order("received_at", { ascending: false })
       .limit(1);
   const [lastAttempt, lastOk] = await Promise.all([

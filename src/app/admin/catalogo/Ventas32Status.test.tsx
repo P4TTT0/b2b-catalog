@@ -7,17 +7,15 @@ import type { SyncRow } from "./ventas32Sync";
 const now = new Date("2026-11-28T15:00:00Z");
 const minutesAgo = (minutes: number) =>
   new Date(now.getTime() - minutes * 60_000).toISOString();
-const ok = (minutes: number, unknown_codes: string[] = []): SyncRow => ({
+const ok = (minutes: number): SyncRow => ({
   received_at: minutesAgo(minutes),
   ok: true,
   error: null,
-  unknown_codes,
 });
 const failed = (minutes: number, error: string): SyncRow => ({
   received_at: minutesAgo(minutes),
   ok: false,
   error,
-  unknown_codes: [],
 });
 
 function chip() {
@@ -70,14 +68,4 @@ test("no sync yet is flagged", () => {
 
   expect(chip().textContent).toBe("Ventas 32: todavía no sincronizó");
   expect(chip().className).toContain("text-error");
-});
-
-test("the codes without a product can be listed", () => {
-  const last = ok(1, ["0123", "CU-1"]);
-  render(
-    <Ventas32StatusLine status={{ lastAttempt: last, lastOk: last, now }} />,
-  );
-
-  screen.getByText("2 códigos de Ventas 32 sin producto");
-  screen.getByText("0123, CU-1");
 });
