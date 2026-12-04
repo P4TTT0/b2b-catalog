@@ -21,7 +21,8 @@ export function CategoryGrid({ categories }: { categories: Category[] }) {
             >
               <Link
                 href={`/categorias/${slug}`}
-                className="flex h-full items-center gap-3 rounded-lg border-2 border-divider bg-white p-3 font-bold text-ink transition-colors duration-150 hover:border-navy focus-ring md:p-4"
+                // The product cards' border, hard shadow and lift on hover.
+                className="flex h-full items-center gap-3 rounded-lg border-2 bg-white p-3 font-bold text-ink shadow-hard-sm transition-[translate,box-shadow] duration-200 ease-out hover:-translate-y-1 hover:shadow-[4px_8px_0_var(--color-blue)] focus-ring md:p-4"
               >
                 <span
                   style={accentStyle(accent)}
