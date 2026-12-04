@@ -86,7 +86,7 @@ export function ConfirmForm({ tokenHash }: { tokenHash: string }) {
   const captcha = useCaptcha(state, "col-span-6");
   const form = useRef<HTMLFormElement>(null);
 
-  // The sections are tall: glide to the first invalid field, in form order, and focus it.
+  // The form is long: glide to the first invalid field, in form order, and focus it.
   // With reduced motion it jumps there instead.
   useEffect(() => {
     const field = form.current?.querySelector<HTMLElement>(
@@ -172,7 +172,7 @@ function Section({
   children: ReactNode;
 }) {
   return (
-    <section className="focus-card flex min-h-[62svh] flex-col justify-center gap-4 rounded-lg border-2 border-navy bg-paper p-5 shadow-hard min-[560px]:p-7">
+    <section className="flex flex-col gap-4 rounded-lg border-2 border-navy bg-paper p-5 shadow-hard min-[560px]:p-7">
       <div className="flex items-center gap-3">
         <span
           aria-hidden="true"
