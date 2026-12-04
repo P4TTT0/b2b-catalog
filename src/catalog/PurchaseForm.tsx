@@ -7,6 +7,7 @@ import { AddToCartButton } from "@/orders/AddToCartButton";
 import { useCartLine } from "@/orders/CartSnapshot";
 import { TotalBreakdown, TotalToggle } from "@/orders/TotalDisclosure";
 import { cartTotals } from "@/orders/totals";
+import { ActionHint, ActionHintProvider } from "@/ui/ActionHint";
 import { DiscountBadge } from "@/ui/Badge";
 import { Button } from "@/ui/Button";
 
@@ -186,23 +187,20 @@ function VariantRow({
     <li className="flex min-h-14 items-center gap-3 py-2">
       <VariantSwatch name={variant.name} soldOut={variant.soldOut} />
       <div className="flex min-w-0 flex-1 flex-col">
-        <span
-          id={label}
-          className={`font-bold ${variant.soldOut ? "text-agotado" : "text-navy"}`}
-        >
-          {variant.name}
-        </span>
+        {variant.soldOut ? (
+          <SoldOutName name={variant.name} />
+        ) : (
+          <span id={label} className="font-bold text-navy">
+            {variant.name}
+          </span>
+        )}
         {/* Hidden, but aria-labelledby still reads it: the stepper is "Cantidad de Rojo". */}
         <span id={`${label}-quantity`} hidden>
           Cantidad de
         </span>
         <InOrder code={code} variant={variant.name} />
       </div>
-      {variant.soldOut ? (
-        <span className="rounded-full bg-agotado-bg px-3 py-1 text-small font-bold text-agotado">
-          Agotado
-        </span>
-      ) : (
+      {!variant.soldOut && (
         <QuantityStepper
           compact
           optional
@@ -214,6 +212,31 @@ function VariantRow({
         />
       )}
     </li>
+  );
+}
+
+// Struck through like on the guest view, with "Agotado" in a hint: hover and focus open it, a tap too.
+function SoldOutName({ name }: { name: string }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <ActionHintProvider>
+      <ActionHint
+        lines={["Agotado"]}
+        side="top"
+        open={open}
+        onOpenChange={setOpen}
+      >
+        <button
+          type="button"
+          // iOS Safari does not focus a button on tap, so a tap must open it too.
+          onClick={() => setOpen(true)}
+          className="self-start rounded-sm text-left font-bold text-agotado line-through cursor-help focus-ring"
+        >
+          {name}
+          <span className="sr-only">, agotado</span>
+        </button>
+      </ActionHint>
+    </ActionHintProvider>
   );
 }
 
