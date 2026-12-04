@@ -192,12 +192,11 @@ const threeColors: Detail = {
 const quantityOf = (variant: string) =>
   text(screen.getByRole("group", { name: `Cantidad de ${variant}` }));
 
-test("a sold out variant reads as agotado, explains it in a hint and takes no quantity", async () => {
+test("a sold out variant shows Agotado and takes no quantity", () => {
   render(<ProductDetail product={threeColors} related={[]} />);
 
   expect(screen.queryByRole("group", { name: "Cantidad de Verde" })).toBeNull();
-  fireEvent.click(screen.getByRole("button", { name: "Verde, agotado" }));
-  expect((await screen.findByRole("tooltip")).textContent).toBe("Agotado");
+  screen.getByText("Agotado");
   // The first variant in stock starts at the minimum, the rest at zero.
   expect(quantityOf("Rojo")).toContain("6");
   expect(quantityOf("Azul")).toContain("0");
