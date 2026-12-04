@@ -1,8 +1,5 @@
 @import "tailwindcss";
 
-/* Laptop screens (768 px tall, about 640 px of viewport): panels that fill the height tighten up. */
-@custom-variant short (@media (max-height: 50rem));
-
 /* Only brand colors exist: the default Tailwind palette is removed. */
 @theme {
   --color-*: initial;

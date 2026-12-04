@@ -1,4 +1,11 @@
-import { act, fireEvent, render, screen, within } from "@testing-library/react";
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
 import { beforeAll, expect, test, vi } from "vitest";
 
 import type { Viewer } from "@/auth/viewer";
@@ -63,7 +70,10 @@ test("categories menu opens on hover and closes when the pointer leaves", async 
   await screen.findByRole("link", { name: "Arte" });
 
   fireEvent.mouseLeave(button);
-  expect(button.getAttribute("aria-expanded")).toBe("false");
+  // After a short delay, so the pointer can cross from the button to the panel.
+  await waitFor(() =>
+    expect(button.getAttribute("aria-expanded")).toBe("false"),
+  );
 });
 
 test("header floats once the page scrolls and docks back at the top", () => {
