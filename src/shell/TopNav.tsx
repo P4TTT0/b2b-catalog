@@ -79,9 +79,11 @@ function CategoriesMenu({ categories }: { categories: Promise<Category[]> }) {
         id={listId}
         hidden={!open}
         // The ::before bridges the gap below the button so the pointer can reach the panel without closing it.
-        className="absolute top-full left-0 z-20 mt-5 flex w-xl flex-col gap-6 rounded-lg border-2 bg-white p-7 shadow-hard before:absolute before:inset-x-0 before:-top-6 before:h-6 2xl:w-4xl"
+        // Capped at the viewport (7rem clears the header): the list scrolls and "Ver todo el catálogo" stays in view.
+        className="absolute top-full left-0 z-20 mt-5 flex max-h-[calc(100dvh-7rem)] w-xl flex-col gap-6 rounded-lg border-2 bg-white p-7 shadow-hard before:absolute before:inset-x-0 before:-top-6 before:h-6 short:gap-4 short:p-5 2xl:w-4xl"
       >
-        <ul className="grid grid-cols-2 gap-x-10 gap-y-4 2xl:grid-cols-3">
+        {/* The padding keeps the icons' shadows and the focus outline inside the scroll box. */}
+        <ul className="-m-1 grid min-h-0 grid-cols-2 gap-x-10 gap-y-4 overflow-y-auto overscroll-contain p-1 short:gap-y-2 2xl:grid-cols-3">
           <Suspense fallback={null}>
             <CategoryLinks
               categories={categories}
@@ -113,11 +115,11 @@ function CategoryLinks({
       <Link
         href={`/categorias/${slug}`}
         onClick={onNavigate}
-        className="group flex items-center gap-4 rounded-md p-1 text-lg text-ink transition-colors hover:text-blue focus-visible:outline-2 focus-visible:outline-blue"
+        className="group flex items-center gap-4 rounded-md p-1 text-lg text-ink transition-colors hover:text-blue focus-visible:outline-2 focus-visible:outline-blue short:text-base"
       >
         <span
           style={accentStyle(accent)}
-          className="flex size-14 flex-none mr-1 mb-1 items-center justify-center rounded-md border-2 bg-white text-navy shadow-[4px_4px_0_var(--accent)] transition-[translate,box-shadow] duration-150 group-hover:-translate-x-0.5 group-hover:-translate-y-0.5 group-hover:shadow-[6px_6px_0_var(--accent)]"
+          className="flex size-14 flex-none short:size-11 mr-1 mb-1 items-center justify-center rounded-md border-2 bg-white text-navy shadow-[4px_4px_0_var(--accent)] transition-[translate,box-shadow] duration-150 group-hover:-translate-x-0.5 group-hover:-translate-y-0.5 group-hover:shadow-[6px_6px_0_var(--accent)]"
         >
           {createElement(categoryIcon(icon), {
             "aria-hidden": true,
