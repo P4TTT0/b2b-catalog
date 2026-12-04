@@ -35,7 +35,7 @@ function Group({
       <h2 className="px-5 text-small font-bold tracking-wider text-muted uppercase">
         {title}
       </h2>
-      <dl className="overflow-hidden rounded-lg border-2 bg-white">
+      <dl className="overflow-hidden rounded-lg border-2 bg-white shadow-hard">
         {rows.map(([label, value]) => (
           <div
             key={label}

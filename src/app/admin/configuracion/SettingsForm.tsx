@@ -68,7 +68,7 @@ function Form({ settings }: { settings: SiteSettings }) {
   return (
     <form
       action={action}
-      className="overflow-hidden rounded-lg border-2 bg-white"
+      className="overflow-hidden rounded-lg border-2 bg-white shadow-hard"
     >
       <div className="grid divide-y-2 divide-divider md:grid-cols-2 md:divide-x-2 md:divide-y-0">
         <Block title="Contacto">
