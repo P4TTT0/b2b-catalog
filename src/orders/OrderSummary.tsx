@@ -6,7 +6,7 @@ import { formatPrice } from "@/catalog/price";
 
 import { SendOrderButton } from "./CartControls";
 import { TotalBreakdown, TotalToggle } from "./TotalDisclosure";
-import { missingForMinimum, type CartTotals } from "./totals";
+import { minimumProgress, missingForMinimum, type CartTotals } from "./totals";
 
 // The order's totals. Below lg it sticks to the bottom of the screen while the lines are on view, so the total and the
 // way to the minimum order are in sight, and it lets go at the end of the order, uncovering the site footer; the
@@ -63,7 +63,7 @@ export function OrderSummary({
         <div
           className={`h-full rounded-full transition-[width] duration-300 motion-reduce:transition-none ${reached ? "bg-sale" : "bg-warning"}`}
           style={{
-            width: `${Math.min(100, (totals.net / minOrderNet) * 100)}%`,
+            width: `${minimumProgress(totals.net, minOrderNet)}%`,
           }}
         />
       </div>

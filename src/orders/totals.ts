@@ -27,3 +27,8 @@ export function cartTotals(
 export function missingForMinimum(net: number, minOrderNet: number) {
   return Math.max(0, Math.round((minOrderNet - net) * 100) / 100);
 }
+
+// How far the net total is towards the minimum order, as a percentage capped at 100; full when there is no minimum.
+export function minimumProgress(net: number, minOrderNet: number) {
+  return minOrderNet > 0 ? Math.min(100, (net / minOrderNet) * 100) : 100;
+}

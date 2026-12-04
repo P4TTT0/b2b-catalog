@@ -25,7 +25,7 @@ export function NoticeStrip({ children }: { children: ReactNode }) {
     <p
       ref={strip}
       role="status"
-      className="border-t-2 bg-celeste px-(--page-gutter) py-2.5 text-center text-small text-navy transition-[border-radius] delay-200 duration-0 group-has-[[data-categories-open]]:delay-0 lg:group-data-floating:rounded-b-[10px] lg:group-data-floating:group-has-[[data-categories-open]]:rounded-b-none"
+      className="border-t-2 bg-celeste px-(--page-gutter) py-2.5 text-center text-small text-navy transition-[border-radius] delay-200 duration-0 group-has-[[data-panel-open]]:delay-0 lg:group-data-floating:rounded-b-[10px] lg:group-data-floating:group-has-[[data-panel-open]]:rounded-b-none"
     >
       {children}
     </p>
