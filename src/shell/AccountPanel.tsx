@@ -8,9 +8,8 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
-import { timeAgo } from "@/ui/relativeDay";
 import type { Viewer } from "@/auth/viewer";
 import {
   formatPrice,
@@ -22,6 +21,7 @@ import type { CategoryAccentKey } from "@/catalog/categoryStyle";
 import { minimumProgress, missingForMinimum } from "@/orders/totals";
 import { buttonClasses } from "@/ui/Button";
 import { countBadge } from "@/ui/countBadge";
+import { timeAgo } from "@/ui/relativeDay";
 import { Bone, LoadingStatus } from "@/ui/Skeleton";
 
 import { loadAccountSummary, logOut } from "./actions";
@@ -42,26 +42,36 @@ const cardDetailClasses = "text-small text-muted";
 // The card's one action, across its bottom.
 const cardActionClasses = `mt-auto w-full ${buttonClasses("solid")}`;
 
+// Past this, a request that has not answered counts as failed, so the placeholders never stay for good.
+const SUMMARY_TIMEOUT_MS = 10_000;
+
 // Fresh numbers each time the panel opens; the last ones stay on screen meanwhile, so only the first open shows
-// placeholders. A reply that arrives after the panel closed is dropped: the next open asks again.
+// placeholders. Server actions run one at a time, so opening while a request is still out waits for it instead of
+// queuing another in front of the cart's. A failure, no answer in time or an empty one (the session expired, or the
+// account lost its prices) shows the error; the next open tries again.
 function useSummary(open: boolean) {
   const [summary, setSummary] = useState<Summary>();
   const [failed, setFailed] = useState(false);
+  const loading = useRef(false);
 
   useEffect(() => {
-    if (!open) return;
-    let current = true;
-    loadAccountSummary().then(
-      (next) => {
-        if (!current) return;
-        setSummary(next);
-        setFailed(false);
-      },
-      () => current && setFailed(true),
-    );
-    return () => {
-      current = false;
-    };
+    if (!open || loading.current) return;
+    loading.current = true;
+    setFailed(false);
+    // Not cleared when the panel closes: the request is still out, and the next open will not start another.
+    const timeout = setTimeout(() => setFailed(true), SUMMARY_TIMEOUT_MS);
+    loadAccountSummary()
+      .then(
+        (next) => {
+          if (next) setSummary(next);
+          setFailed(!next);
+        },
+        () => setFailed(true),
+      )
+      .finally(() => {
+        clearTimeout(timeout);
+        loading.current = false;
+      });
   }, [open]);
 
   return { summary, failed };

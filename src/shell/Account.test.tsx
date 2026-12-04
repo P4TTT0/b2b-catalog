@@ -6,7 +6,7 @@ import {
   waitFor,
   within,
 } from "@testing-library/react";
-import { beforeEach, expect, test, vi } from "vitest";
+import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
 import type { Viewer } from "@/auth/viewer";
 
@@ -22,7 +22,11 @@ const actions = vi.hoisted(() => ({
   loadAccountSummary: vi.fn(),
 }));
 vi.mock("./actions", () => actions);
-beforeEach(() => actions.loadAccountSummary.mockResolvedValue(null));
+// A block body: a function returned from a hook runs as its teardown, and the mock would be called after each test.
+beforeEach(() => {
+  actions.loadAccountSummary.mockResolvedValue(null);
+});
+afterEach(() => vi.useRealTimers());
 // ContactLink is an async server component, which the test renderer cannot run.
 vi.mock("@/ui/ContactLink", () => ({
   ContactLink: () => (
@@ -136,11 +140,61 @@ test("an approved client with an empty cart and no orders is sent to the catalog
 
   await screen.findByText("Tu pedido está vacío.");
   expect(
-    screen
-      .getByRole("link", { name: /Ver el catálogo/ })
-      .getAttribute("href"),
+    screen.getByRole("link", { name: /Ver el catálogo/ }).getAttribute("href"),
   ).toBe("/categorias");
   screen.getByText("Todavía no enviaste pedidos.");
+});
+
+test("a client at the minimum is told so", async () => {
+  actions.loadAccountSummary.mockResolvedValue({
+    kind: "client",
+    cart: { products: 3, net: 130000, total: 157300 },
+    minOrderNet: 130000,
+    lastOrder: null,
+  });
+  await act(async () =>
+    render(<DesktopAccount viewer={Promise.resolve(user("approved"))} />),
+  );
+  fireEvent.click(screen.getByRole("button", { name: "Librería San Martín" }));
+
+  await screen.findByText("Ya llegaste al pedido mínimo.");
+  expect(screen.queryByText(/Te faltan/)).toBeNull();
+});
+
+// An empty answer means the session expired or the account lost its prices meanwhile.
+test.each(["empty", "failed"])(
+  "an answer that comes back %s shows the error instead of the placeholders",
+  async (answer) => {
+    if (answer === "failed") {
+      actions.loadAccountSummary.mockRejectedValueOnce(new Error("offline"));
+    }
+    await act(async () =>
+      render(<DesktopAccount viewer={Promise.resolve(user("approved"))} />),
+    );
+    fireEvent.click(
+      screen.getByRole("button", { name: "Librería San Martín" }),
+    );
+
+    await screen.findByText(/No pudimos cargar tu pedido/);
+  },
+);
+
+test("a request with no answer in 10 seconds shows the error, and reopening does not ask again meanwhile", async () => {
+  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+  actions.loadAccountSummary.mockReturnValue(new Promise(() => {}));
+  await act(async () =>
+    render(<DesktopAccount viewer={Promise.resolve(admin)} />),
+  );
+  const trigger = screen.getByRole("button", { name: "Administrador" });
+  fireEvent.click(trigger);
+  screen.getByText("Cargando el resumen del panel");
+
+  await act(async () => vi.advanceTimersByTime(10_000));
+  screen.getByText(/No pudimos cargar el resumen del panel/);
+
+  fireEvent.click(trigger);
+  fireEvent.click(trigger);
+  expect(actions.loadAccountSummary).toHaveBeenCalledTimes(1);
 });
 
 test.each(["pending", "blocked"] as const)(
@@ -162,11 +216,12 @@ test.each(["pending", "blocked"] as const)(
 );
 
 test("an admin's panel links to the panel and its sections, with what waits in each", async () => {
+  vi.useFakeTimers({ toFake: ["Date"], now: new Date("2026-12-03T15:00:00Z") });
   actions.loadAccountSummary.mockResolvedValue({
     kind: "admin",
     pendingClients: 3,
     ordersToday: 5,
-    lastOrderAt: new Date(Date.now() - 40 * 60_000).toISOString(),
+    lastOrderAt: "2026-12-03T14:20:00Z",
     unfiled: 48,
     minOrderNet: 130000,
   });
@@ -193,6 +248,31 @@ test("an admin's panel links to the panel and its sections, with what waits in e
     screen.getByRole("link", { name: /Ir al panel/ }).getAttribute("href"),
   ).toBe("/admin");
   screen.getByRole("button", { name: "Salir" });
+});
+
+test("with nothing waiting, the admin's tiles say so without a count", async () => {
+  vi.useFakeTimers({ toFake: ["Date"], now: new Date("2026-12-03T15:00:00Z") });
+  actions.loadAccountSummary.mockResolvedValue({
+    kind: "admin",
+    pendingClients: 0,
+    ordersToday: 0,
+    lastOrderAt: "2026-12-03T12:30:00Z",
+    unfiled: 0,
+    minOrderNet: 130000,
+  });
+  await act(async () =>
+    render(<DesktopAccount viewer={Promise.resolve(admin)} />),
+  );
+  fireEvent.click(screen.getByRole("button", { name: "Administrador" }));
+
+  const clients = await screen.findByRole("link", { name: /Clientes/ });
+  expect(clients.textContent).toBe("ClientesNinguno espera aprobación");
+  expect(screen.getByRole("link", { name: /Pedidos/ }).textContent).toContain(
+    "Ninguno hoy · último hace 2 h",
+  );
+  expect(
+    screen.getByRole("link", { name: /Catálogo/ }).getAttribute("href"),
+  ).toBe("/admin/catalogo");
 });
 
 test("on mobile an admin gets Panel and Salir, and Panel closes the menu", async () => {
