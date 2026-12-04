@@ -101,7 +101,8 @@ function Form({ settings }: { settings: SiteSettings }) {
             error={errors.phone}
             help={
               <HelpTip label="Para qué sirve el teléfono">
-                Es el celular que figura en la nota del pedido, junto al email.
+                Es el celular que figura en la nota del pedido, junto al email,
+                y el WhatsApp del pie de página.
               </HelpTip>
             }
           />

@@ -3,7 +3,7 @@ import { beforeEach, expect, test, vi } from "vitest";
 
 import type { SiteSettings } from "@/settings/siteSettings";
 
-import { EmailLink, Footer, InstagramLink } from "./Footer";
+import { EmailLink, Footer, InstagramLink, WhatsAppLink } from "./Footer";
 
 const mocks = vi.hoisted(() => ({
   settings: {} as SiteSettings,
@@ -53,6 +53,17 @@ test("the footer links the email and the Instagram profile, which opens in a new
   expect(instagram.getAttribute("rel")).toContain("noopener");
 });
 
+test("the footer opens a WhatsApp chat with the contact phone in a new tab", async () => {
+  render(await WhatsAppLink());
+
+  const whatsapp = screen.getByRole("link", {
+    name: "WhatsApp de Distribuidora Lionel (se abre en otra pestaña)",
+  });
+  expect(whatsapp.getAttribute("href")).toBe("https://wa.me/5491155550000");
+  expect(whatsapp.getAttribute("target")).toBe("_blank");
+  expect(whatsapp.getAttribute("rel")).toContain("noopener");
+});
+
 test("without an Instagram username the footer shows no Instagram link", async () => {
   mocks.settings.instagram = null;
 
@@ -67,6 +78,7 @@ test("when the settings cannot be read the footer has no contact instead of fail
   const { container } = render(
     <>
       {await EmailLink()}
+      {await WhatsAppLink()}
       {await InstagramLink()}
     </>,
   );

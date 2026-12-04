@@ -2,9 +2,14 @@ import { Mail } from "lucide-react";
 import Image from "next/image";
 import { Suspense } from "react";
 
-import { findSiteSettings, instagramUrl } from "@/settings/siteSettings";
+import {
+  findSiteSettings,
+  instagramUrl,
+  whatsappUrl,
+} from "@/settings/siteSettings";
 
 import { InstagramIcon } from "@/ui/InstagramIcon";
+import { WhatsAppIcon } from "@/ui/WhatsAppIcon";
 
 // Celeste, not the site's blue: blue on navy would not show, neither on hover nor as the focus outline.
 const focus =
@@ -14,7 +19,7 @@ const focus =
 const pressable =
   "flex h-11 items-center justify-center rounded-md border-2 border-navy bg-white font-bold text-navy shadow-[3px_3px_0_var(--color-celeste)] transition-[translate,box-shadow] hover:-translate-y-0.5 hover:shadow-[4px_5px_0_var(--color-celeste)] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-celeste";
 
-// One compact band: the brand and the Instagram; under it the copyright and the email. The catalog, the account and
+// One compact band: the brand, the WhatsApp and the Instagram; under it the copyright and the email. The catalog, the account and
 // the cart live in the header.
 export function Footer() {
   return (
@@ -35,6 +40,7 @@ export function Footer() {
           </span>
           <div className="flex items-center gap-4">
             <Suspense fallback={null}>
+              <WhatsAppLink />
               <InstagramLink />
             </Suspense>
           </div>
@@ -50,6 +56,23 @@ export function Footer() {
         </div>
       </div>
     </footer>
+  );
+}
+
+// If the settings cannot be read the footer goes on without it.
+export async function WhatsAppLink() {
+  const settings = await findSiteSettings();
+  if (!settings) return null;
+  return (
+    <a
+      href={whatsappUrl(settings.phone)}
+      target="_blank"
+      rel="noopener noreferrer"
+      aria-label="WhatsApp de Distribuidora Lionel (se abre en otra pestaña)"
+      className={`${pressable} w-11`}
+    >
+      <WhatsAppIcon className="size-5" />
+    </a>
   );
 }
 
