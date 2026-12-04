@@ -1,5 +1,7 @@
 import type { Viewer } from "@/auth/viewer";
 
+import { countBadge } from "@/ui/countBadge";
+
 import { getCartCount } from "./cart";
 
 // The badge on the header cart: how many products the approved client's cart holds. Nothing for anyone else or for an
@@ -13,7 +15,7 @@ export async function CartCount({ viewer }: { viewer: Promise<Viewer> }) {
   if (count === 0) return null;
 
   return (
-    <span className="absolute -top-2 -right-2 flex h-5 min-w-5 items-center justify-center rounded-full border-2 border-white bg-accent-pink px-1 text-small leading-none font-bold text-white">
+    <span className={`absolute -top-2 -right-2 ${countBadge}`}>
       <span aria-hidden="true">{count}</span>
       <span className="sr-only">
         ({count === 1 ? "1 producto" : `${count} productos`})
