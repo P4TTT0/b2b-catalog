@@ -59,13 +59,14 @@ export function Footer() {
   );
 }
 
-// If the settings cannot be read the footer goes on without it.
+// If the settings cannot be read, or hold no phone, the footer goes on without it.
 export async function WhatsAppLink() {
   const settings = await findSiteSettings();
-  if (!settings) return null;
+  const href = settings && whatsappUrl(settings.phone);
+  if (!href) return null;
   return (
     <a
-      href={whatsappUrl(settings.phone)}
+      href={href}
       target="_blank"
       rel="noopener noreferrer"
       aria-label="WhatsApp de Distribuidora Lionel (se abre en otra pestaña)"

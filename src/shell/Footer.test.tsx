@@ -64,6 +64,14 @@ test("the footer opens a WhatsApp chat with the contact phone in a new tab", asy
   expect(whatsapp.getAttribute("rel")).toContain("noopener");
 });
 
+test("without a contact phone the footer shows no WhatsApp link", async () => {
+  mocks.settings.phone = "";
+
+  const { container } = render(await WhatsAppLink());
+
+  expect(container.innerHTML).toBe("");
+});
+
 test("without an Instagram username the footer shows no Instagram link", async () => {
   mocks.settings.instagram = null;
 
