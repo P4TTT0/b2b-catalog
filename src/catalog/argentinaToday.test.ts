@@ -1,5 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { argentinaDaysFromToday, argentinaToday } from "./argentinaToday";
+import {
+  argentinaDaysFromToday,
+  argentinaStartOfToday,
+  argentinaToday,
+} from "./argentinaToday";
 
 describe("argentinaToday", () => {
   it("keeps the Argentine day after 21:00, when UTC is already on the next day", () => {
@@ -8,6 +12,20 @@ describe("argentinaToday", () => {
 
   it("moves to the next day at Argentine midnight", () => {
     expect(argentinaToday(new Date("2026-11-10T03:00:00Z"))).toBe("2026-11-10");
+  });
+});
+
+describe("argentinaStartOfToday", () => {
+  it("is 03:00 UTC of the Argentine day, also after 21:00 when UTC is already on the next day", () => {
+    expect(
+      argentinaStartOfToday(new Date("2026-12-04T01:30:00Z")).toISOString(),
+    ).toBe("2026-12-03T03:00:00.000Z");
+  });
+
+  it("starts the new day at Argentine midnight", () => {
+    expect(
+      argentinaStartOfToday(new Date("2026-12-04T03:00:00Z")).toISOString(),
+    ).toBe("2026-12-04T03:00:00.000Z");
   });
 });
 

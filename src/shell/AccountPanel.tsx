@@ -10,7 +10,7 @@ import {
 import Link from "next/link";
 import { useEffect, useState } from "react";
 
-import { timeAgo } from "@/app/admin/relativeDay";
+import { timeAgo } from "@/ui/relativeDay";
 import type { Viewer } from "@/auth/viewer";
 import {
   formatPrice,
@@ -19,7 +19,7 @@ import {
 } from "@/catalog/price";
 import { TileIcon, tileClasses } from "@/catalog/CategoryTile";
 import type { CategoryAccentKey } from "@/catalog/categoryStyle";
-import { missingForMinimum } from "@/orders/totals";
+import { minimumProgress, missingForMinimum } from "@/orders/totals";
 import { buttonClasses } from "@/ui/Button";
 import { countBadge } from "@/ui/countBadge";
 import { Bone, LoadingStatus } from "@/ui/Skeleton";
@@ -159,10 +159,10 @@ function ClientOverview({ open, close }: { open: boolean; close: () => void }) {
       )}
       <ul className="flex flex-col">
         {[
-          ["/pedidos", "Mis pedidos"],
-          ["/categorias?novedades=1", "Novedades"],
-          ["/categorias?ofertas=1", "Ofertas"],
-        ].map(([href, label]) => (
+          { href: "/pedidos", label: "Mis pedidos" },
+          { href: "/categorias?novedades=1", label: "Novedades" },
+          { href: "/categorias?ofertas=1", label: "Ofertas" },
+        ].map(({ href, label }) => (
           <li
             key={href}
             className="border-b-2 border-dashed border-divider last:border-b-0"
@@ -201,8 +201,7 @@ function CurrentOrder({
     );
   }
   const missing = missingForMinimum(cart.net, minOrderNet);
-  const reached =
-    minOrderNet > 0 ? Math.min(100, (cart.net / minOrderNet) * 100) : 100;
+  const reached = minimumProgress(cart.net, minOrderNet);
   return (
     <section aria-label="Tu pedido en curso" className={cardClasses}>
       <p className={cardLabelClasses}>Tu pedido en curso</p>

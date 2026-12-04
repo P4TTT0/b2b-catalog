@@ -7,7 +7,7 @@ import { ListPanel } from "@/ui/ListPanel";
 import type { AdminClient } from "./adminClients";
 import { BlockButton } from "./BlockButton";
 import { ClientActionButton } from "./ClientActionButton";
-import { relativeDay } from "./relativeDay";
+import { relativeDay } from "@/ui/relativeDay";
 
 export function PendingClients({
   clients,

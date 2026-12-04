@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 
-import { relativeDay } from "./relativeDay";
+import { relativeDay, timeAgo } from "./relativeDay";
 
 // 2026-11-10T01:00Z is still 22:00 of November 9 in Argentina.
 const now = new Date("2026-11-10T01:00:00Z");
@@ -21,4 +21,15 @@ test("the day changes at Argentine midnight, not UTC midnight", () => {
   expect(relativeDay(registered, new Date("2026-11-10T03:00:00Z"))).toBe(
     "Ayer",
   );
+});
+
+test.each([
+  ["2026-11-10T00:01:00Z", "hace 59 min"],
+  ["2026-11-10T00:00:00Z", "hace 1 h"],
+  ["2026-11-09T01:01:00Z", "hace 23 h"],
+  ["2026-11-09T01:00:00Z", "ayer"],
+  // A clock a little ahead of the server's never reads as the future.
+  ["2026-11-10T01:05:00Z", "hace 1 min"],
+])("an event at %s happened %s", (from, label) => {
+  expect(timeAgo(from, now)).toBe(label);
 });

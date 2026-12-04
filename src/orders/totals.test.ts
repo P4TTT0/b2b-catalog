@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 
-import { cartTotals, missingForMinimum } from "./totals";
+import { cartTotals, minimumProgress, missingForMinimum } from "./totals";
 
 test("an empty cart totals zero", () => {
   expect(cartTotals([])).toEqual({ net: 0, iva: 0, total: 0 });
@@ -25,3 +25,15 @@ test("the missing amount is what the net total lacks from the minimum, never neg
   expect(missingForMinimum(200_000, 130_000)).toBe(0);
   expect(missingForMinimum(0.1 + 0.2, 1)).toBe(0.7);
 });
+
+test.each([
+  [65_000, 130_000, 50],
+  [130_000, 130_000, 100],
+  [200_000, 130_000, 100],
+  [50_000, 0, 100],
+])(
+  "a net of %d against a minimum of %d is %d%% of the way",
+  (net, min, progress) => {
+    expect(minimumProgress(net, min)).toBe(progress);
+  },
+);

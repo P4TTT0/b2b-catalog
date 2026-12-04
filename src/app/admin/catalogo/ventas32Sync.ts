@@ -4,7 +4,7 @@ import { createSessionClient } from "@/auth/sessionClient";
 
 import { STALE_AFTER_MS } from "@/ventas32/staleness";
 
-import { timeAgo } from "../relativeDay";
+import { timeAgo } from "@/ui/relativeDay";
 
 export type SyncRow = {
   received_at: string;

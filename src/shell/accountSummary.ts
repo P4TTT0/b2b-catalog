@@ -1,6 +1,6 @@
 import { createSessionClient } from "@/auth/sessionClient";
 import { getViewer } from "@/auth/viewer";
-import { argentinaToday } from "@/catalog/argentinaToday";
+import { argentinaStartOfToday } from "@/catalog/argentinaToday";
 import { getPendingCount } from "@/app/admin/adminClients";
 import { getCatalogTabCounts } from "@/app/admin/catalogo/catalogTabCounts";
 import { getCart } from "@/orders/cart";
@@ -70,10 +70,10 @@ async function getAdminSummary(): Promise<AdminSummary> {
   };
 }
 
-// Today is the Argentine calendar day (UTC-3, no daylight saving).
+// Today is the Argentine calendar day.
 async function getRecentOrders() {
   const supabase = await createSessionClient();
-  const startOfToday = new Date(`${argentinaToday()}T00:00:00-03:00`);
+  const startOfToday = argentinaStartOfToday();
   const [today, latest] = await Promise.all([
     supabase
       .from("orders")
