@@ -245,36 +245,6 @@
     0 / calc(100% + 0.3em) 100% no-repeat;
 }
 
-/* Cards that fade and shrink as they leave the center of the viewport, so the one in view stands out.
-   Without scroll-driven animations or with reduced motion they are plain, static cards. */
-@keyframes in-focus {
-  0% {
-    opacity: 0.28;
-    scale: 0.94;
-  }
-  38%,
-  62% {
-    opacity: 1;
-    scale: 1;
-  }
-  100% {
-    opacity: 0.28;
-    scale: 0.94;
-  }
-}
-
-@utility focus-card {
-  scroll-snap-align: center;
-  scroll-snap-stop: always;
-  @supports (animation-timeline: view()) {
-    @media (prefers-reduced-motion: no-preference) {
-      animation: in-focus linear both;
-      animation-timeline: view();
-      animation-range: cover 0% cover 100%;
-    }
-  }
-}
-
 /* A card that enters the page slides in from the right. */
 @keyframes card-enter {
   from {

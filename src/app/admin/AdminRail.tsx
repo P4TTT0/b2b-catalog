@@ -15,6 +15,8 @@ import type { ReactNode } from "react";
 
 import { logOut } from "@/shell/actions";
 
+import { countBadge } from "@/ui/countBadge";
+
 import { adminSection } from "./adminSection";
 
 // Icons only at rest. It grows over the content, never pushes it, on hover and on keyboard focus.
@@ -27,8 +29,6 @@ const active = `${item} bg-navy text-white hover:bg-ink`;
 const fadeIn =
   "opacity-0 transition-opacity duration-150 group-has-[:focus-visible]:opacity-100 group-hover:opacity-100 motion-reduce:transition-none";
 const label = `whitespace-nowrap ${fadeIn}`;
-const badge =
-  "flex h-5 min-w-5 items-center justify-center rounded-full bg-accent-pink px-1.5 text-small text-white";
 
 function Label({ children }: { children: ReactNode }) {
   return <span className={label}>{children}</span>;
@@ -68,11 +68,14 @@ export function AdminRail({ pending }: { pending: number }) {
             {/* Collapsed: over the icon's corner. Expanded: at the end of the row. */}
             <span
               aria-hidden="true"
-              className={`${badge} absolute top-0.5 left-7 transition-opacity duration-150 group-has-[:focus-visible]:opacity-0 group-hover:opacity-0 motion-reduce:transition-none`}
+              className={`${countBadge} absolute top-0.5 left-7 transition-opacity duration-150 group-has-[:focus-visible]:opacity-0 group-hover:opacity-0 motion-reduce:transition-none`}
             >
               {pending}
             </span>
-            <span aria-hidden="true" className={`${badge} ml-auto ${fadeIn}`}>
+            <span
+              aria-hidden="true"
+              className={`${countBadge} ml-auto ${fadeIn}`}
+            >
               {pending}
             </span>
             <span className="sr-only">{pending} pendientes</span>

@@ -3,7 +3,7 @@ import { beforeEach, expect, test, vi } from "vitest";
 
 import type { SiteSettings } from "@/settings/siteSettings";
 
-import { EmailLink, Footer, InstagramLink } from "./Footer";
+import { EmailLink, Footer, InstagramLink, WhatsAppLink } from "./Footer";
 
 const mocks = vi.hoisted(() => ({
   settings: {} as SiteSettings,
@@ -24,13 +24,10 @@ beforeEach(() => {
   };
 });
 
-test("the footer leads only to the catalog: the account and the cart live in the header", () => {
+test("the footer has no links of its own: the catalog, the account and the cart live in the header", () => {
   render(<Footer />);
 
-  expect(
-    screen.getAllByRole("link").map((link) => link.getAttribute("href")),
-  ).toEqual(["/categorias"]);
-  screen.getByRole("link", { name: "Ver catálogo" });
+  expect(screen.queryAllByRole("link")).toEqual([]);
 });
 
 test("the footer links the email and the Instagram profile, which opens in a new tab", async () => {
@@ -56,7 +53,26 @@ test("the footer links the email and the Instagram profile, which opens in a new
   expect(instagram.getAttribute("rel")).toContain("noopener");
 });
 
-test("without an Instagram username the footer shows no Instagram link and no separator", async () => {
+test("the footer opens a WhatsApp chat with the contact phone in a new tab", async () => {
+  render(await WhatsAppLink());
+
+  const whatsapp = screen.getByRole("link", {
+    name: "WhatsApp de Distribuidora Lionel (se abre en otra pestaña)",
+  });
+  expect(whatsapp.getAttribute("href")).toBe("https://wa.me/5491155550000");
+  expect(whatsapp.getAttribute("target")).toBe("_blank");
+  expect(whatsapp.getAttribute("rel")).toContain("noopener");
+});
+
+test("without a contact phone the footer shows no WhatsApp link", async () => {
+  mocks.settings.phone = "";
+
+  const { container } = render(await WhatsAppLink());
+
+  expect(container.innerHTML).toBe("");
+});
+
+test("without an Instagram username the footer shows no Instagram link", async () => {
   mocks.settings.instagram = null;
 
   const { container } = render(await InstagramLink());
@@ -70,6 +86,7 @@ test("when the settings cannot be read the footer has no contact instead of fail
   const { container } = render(
     <>
       {await EmailLink()}
+      {await WhatsAppLink()}
       {await InstagramLink()}
     </>,
   );

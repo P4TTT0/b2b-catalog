@@ -161,6 +161,7 @@ const ROW_MEDIA = "(width < 64rem)";
 const FAN_MEDIA = "(width >= 64rem)";
 
 // From xl the panel has a fixed height and the fan is sized from it, so a wider screen widens the panel without stretching the fan.
+// On short screens (a 768 px laptop) that height gives way to the viewport, minus the header and a bottom margin like the top one.
 // Below lg a row of upright pencils is the panel's bottom edge instead. One <picture>, so each screen downloads only its photo.
 function Hero() {
   const {
@@ -199,7 +200,7 @@ function Hero() {
   });
 
   return (
-    <section className="relative overflow-hidden rounded-lg bg-crumpled-sky px-5 pt-8 lg:px-14 lg:py-10 xl:flex xl:h-136 xl:items-center xl:py-0">
+    <section className="relative overflow-hidden rounded-lg bg-crumpled-sky px-5 pt-8 lg:px-14 lg:py-10 xl:flex xl:h-[clamp(25rem,100svh-8.75rem,34rem)] xl:items-center xl:py-0">
       <div className="relative z-10 flex flex-col items-center gap-4 text-center md:gap-5 lg:max-w-[50%] lg:items-start lg:text-left xl:max-w-150">
         {/* From lg to xl the text takes half the panel and the fan is smaller, so they do not overlap. */}
         <h1 className="text-hero text-navy">

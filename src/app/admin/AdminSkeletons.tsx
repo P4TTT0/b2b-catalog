@@ -10,7 +10,7 @@ function Group() {
   return (
     <div className="flex flex-col gap-2">
       <div className={`mx-5 h-4 w-24 ${block}`} />
-      <div className="overflow-hidden rounded-lg border-2 bg-white">
+      <div className="overflow-hidden rounded-lg border-2 bg-white shadow-hard">
         {[0, 1, 2].map((row) => (
           <div
             key={row}
@@ -126,7 +126,7 @@ export function SettingsSkeleton() {
           <div className={`h-10 w-48 md:h-11 ${block}`} />
           <div className={`h-6 w-80 max-w-full ${block}`} />
         </div>
-        <div className="h-96 rounded-lg border-2 bg-white md:h-80" />
+        <div className="h-96 rounded-lg border-2 bg-white shadow-hard md:h-80" />
       </div>
     </AdminMain>
   );

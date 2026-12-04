@@ -145,16 +145,13 @@ test("renaming to a name that exists does not save", async () => {
   expect(renameVariant).not.toHaveBeenCalled();
 });
 
-test("each variant's switch has a visible Agotado label that works as a click target", async () => {
+test("each variant's switch explains itself in an Agotado hint instead of a label", async () => {
   renderEditor();
 
-  const labels = screen.getAllByText("Agotado");
-  expect(labels).toHaveLength(3);
-  await act(async () => {
-    fireEvent.click(labels[0]);
-  });
+  expect(screen.queryByText("Agotado")).toBeNull();
+  fireEvent.focus(screen.getByRole("switch", { name: "Agotado Rojo" }));
 
-  expect(setVariantSoldOut).toHaveBeenCalledWith("a", true);
+  expect((await screen.findByRole("tooltip")).textContent).toBe("Agotado");
 });
 
 test("the switch marks one variant sold out at once", async () => {

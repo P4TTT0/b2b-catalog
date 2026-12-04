@@ -24,6 +24,17 @@ export function instagramUrl(username: string) {
   return `https://www.instagram.com/${username}/`;
 }
 
+// The phone is free text and always an Argentine mobile with WhatsApp ("11 5555 0000", "011 5555-0000",
+// "+54 9 11 5555 0000"). wa.me wants the international form: 54, 9 for mobiles, then the area code without its 0.
+// Null when the phone has no number left, so no link leads to an empty chat.
+export function whatsappUrl(phone: string) {
+  const national = phone
+    .replace(/\D/g, "")
+    .replace(/^549?/, "")
+    .replace(/^0/, "");
+  return national ? `https://wa.me/549${national}` : null;
+}
+
 // Public (anon) read, server only. io() keeps it out of prerendering, so the build needs neither the database nor its
 // env vars. The result is cached until the admin saves (SITE_SETTINGS_TAG); a failure throws and is never cached.
 export async function getSiteSettings(): Promise<SiteSettings> {

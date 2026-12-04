@@ -1,8 +1,6 @@
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
 
-import { ScrollSnap } from "@/shell/ScrollSnap";
-
 import { ConfirmForm } from "./ConfirmForm";
 import { REDIRECTS } from "./redirects";
 
@@ -14,10 +12,9 @@ export default function ConfirmPage({ searchParams }: Props) {
   return (
     // No bottom padding of its own: SiteShell already leaves pb-24 above the footer.
     <main className="page-width pt-10">
-      <ScrollSnap />
       <div className="mx-auto flex w-full max-w-170 flex-col gap-6">
-        {/* First snap stop, the top of the page: the margin puts it above 0, so it clamps there. */}
-        <div className="flex snap-start snap-always scroll-mt-10 flex-col gap-2">
+        {/* No page snapping: on phones the keyboard leaves room for one field, and each swipe would jump a whole section. */}
+        <div className="flex flex-col gap-2">
           <h1 className="text-section text-navy">Completá tus datos</h1>
           <p className="text-muted">
             Con estos datos revisamos tu cuenta para habilitarte como cliente y

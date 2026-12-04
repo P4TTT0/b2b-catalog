@@ -1,11 +1,15 @@
 import { Mail } from "lucide-react";
 import Image from "next/image";
-import Link from "next/link";
 import { Suspense } from "react";
 
-import { findSiteSettings, instagramUrl } from "@/settings/siteSettings";
+import {
+  findSiteSettings,
+  instagramUrl,
+  whatsappUrl,
+} from "@/settings/siteSettings";
 
 import { InstagramIcon } from "@/ui/InstagramIcon";
+import { WhatsAppIcon } from "@/ui/WhatsAppIcon";
 
 // Celeste, not the site's blue: blue on navy would not show, neither on hover nor as the focus outline.
 const focus =
@@ -15,8 +19,8 @@ const focus =
 const pressable =
   "flex h-11 items-center justify-center rounded-md border-2 border-navy bg-white font-bold text-navy shadow-[3px_3px_0_var(--color-celeste)] transition-[translate,box-shadow] hover:-translate-y-0.5 hover:shadow-[4px_5px_0_var(--color-celeste)] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-celeste";
 
-// One compact band: the brand, the way into the catalog and the Instagram; under it the copyright and the email. The
-// account and the cart live in the header.
+// One compact band: the brand, the WhatsApp and the Instagram; under it the copyright and the email. The catalog, the account and
+// the cart live in the header.
 export function Footer() {
   return (
     <footer className="scalloped-top snap-end snap-always bg-navy text-white">
@@ -35,10 +39,8 @@ export function Footer() {
             </span>
           </span>
           <div className="flex items-center gap-4">
-            <Link href="/categorias" className={`${pressable} px-4`}>
-              Ver catálogo
-            </Link>
             <Suspense fallback={null}>
+              <WhatsAppLink />
               <InstagramLink />
             </Suspense>
           </div>
@@ -57,23 +59,37 @@ export function Footer() {
   );
 }
 
-// The separator goes with the button: without an Instagram username neither shows.
+// If the settings cannot be read, or hold no phone, the footer goes on without it.
+export async function WhatsAppLink() {
+  const settings = await findSiteSettings();
+  const href = settings && whatsappUrl(settings.phone);
+  if (!href) return null;
+  return (
+    <a
+      href={href}
+      target="_blank"
+      rel="noopener noreferrer"
+      aria-label="WhatsApp de Distribuidora Lionel (se abre en otra pestaña)"
+      className={`${pressable} w-11`}
+    >
+      <WhatsAppIcon className="size-5" />
+    </a>
+  );
+}
+
 export async function InstagramLink() {
   const settings = await findSiteSettings();
   if (!settings?.instagram) return null;
   return (
-    <>
-      <span aria-hidden="true" className="h-7 w-px bg-white/30" />
-      <a
-        href={instagramUrl(settings.instagram)}
-        target="_blank"
-        rel="noopener noreferrer"
-        aria-label="Instagram de Distribuidora Lionel (se abre en otra pestaña)"
-        className={`${pressable} w-11`}
-      >
-        <InstagramIcon className="size-5" />
-      </a>
-    </>
+    <a
+      href={instagramUrl(settings.instagram)}
+      target="_blank"
+      rel="noopener noreferrer"
+      aria-label="Instagram de Distribuidora Lionel (se abre en otra pestaña)"
+      className={`${pressable} w-11`}
+    >
+      <InstagramIcon className="size-5" />
+    </a>
   );
 }
 
