@@ -92,9 +92,9 @@ function CategoriesMenu({ categories }: { categories: Promise<Category[]> }) {
         id={listId}
         hidden={!open}
         // Over the sheet's bottom border, with a divider in its place. Capped at the viewport: the tiles scroll and
-        // "Ver todo el catálogo" stays in view. It unrolls from the header when it opens (the clip leaves room for the
-        // shadow) and closes at once.
-        className="absolute inset-x-0 top-full z-20 flex max-h-[calc(100dvh-6rem)] flex-col gap-4 border-t-2 border-b-2 border-t-divider bg-paper px-(--page-gutter) pt-5 pb-6 shadow-panel group-data-floating:-inset-x-0.5 group-data-floating:rounded-b-md group-data-floating:border-x-2 group-data-floating:px-6 group-data-floating:shadow-hard-sm [clip-path:inset(0_-2rem_-2rem_-2rem)] transition-[clip-path] duration-200 ease-out starting:[clip-path:inset(0_-2rem_100%_-2rem)] motion-reduce:transition-none"
+        // "Ver todo el catálogo" stays in view. It unrolls from the header when it opens and rolls back up when it closes,
+        // kept on screen by the discrete display transition; the clip leaves room for the shadow.
+        className="absolute inset-x-0 top-full z-20 flex max-h-[calc(100dvh-6rem)] flex-col gap-4 border-t-2 border-b-2 border-t-divider bg-paper px-(--page-gutter) pt-5 pb-6 shadow-panel group-data-floating:-inset-x-0.5 group-data-floating:rounded-b-md group-data-floating:border-x-2 group-data-floating:px-6 group-data-floating:shadow-hard-sm [clip-path:inset(0_-2rem_-2rem_-2rem)] transition-[clip-path,display] transition-discrete duration-200 ease-out starting:[clip-path:inset(0_-2rem_100%_-2rem)] [&[hidden]]:[clip-path:inset(0_-2rem_100%_-2rem)] motion-reduce:transition-none"
       >
         <div className="flex items-baseline justify-between gap-4">
           <span className="text-small font-bold tracking-wider text-muted uppercase">
