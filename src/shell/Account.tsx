@@ -1,8 +1,7 @@
 "use client";
 
-import { ChevronDown } from "lucide-react";
 import Link from "next/link";
-import { use, useId } from "react";
+import { use } from "react";
 
 import type { Viewer } from "@/auth/viewer";
 import { Button, buttonClasses } from "@/ui/Button";
@@ -10,15 +9,13 @@ import { Bone, TextBone } from "@/ui/Skeleton";
 
 import { logOut } from "./actions";
 import { LogInLink } from "./LogInLink";
-import { useDisclosure } from "./useDisclosure";
+import { AccountPanel } from "./AccountPanel";
+import { HeaderMenu } from "./HeaderMenu";
 
 const nameOf = (viewer: Viewer) =>
   viewer.kind === "admin"
     ? "Administrador"
     : (viewer.kind === "user" && viewer.client?.businessName) || "Mi cuenta";
-
-const menuItemClasses =
-  "w-full rounded-sm px-3 py-2 text-left font-bold whitespace-nowrap text-navy hover:bg-surface focus-visible:outline-2 focus-visible:outline-blue";
 
 // Desktop only; on smaller screens the same actions live in MobileMenu.
 export function DesktopAccount({ viewer }: { viewer: Promise<Viewer> }) {
@@ -31,58 +28,28 @@ export function DesktopAccount({ viewer }: { viewer: Promise<Viewer> }) {
       </LogInLink>
     );
   }
-  return (
-    <AccountMenu name={nameOf(current)} admin={current.kind === "admin"} />
-  );
+  return <AccountMenu viewer={current} />;
 }
 
-// A disclosure, not a link: the header keeps one slot for the account whatever actions the menu grows.
-function AccountMenu({ name, admin }: { name: string; admin: boolean }) {
-  const { open, setOpen, root, button } = useDisclosure();
-  const panelId = useId();
-
+// The header keeps one slot for the account: a HeaderMenu whose panel holds what the account needs (AccountPanel).
+// Between min-w-28 and max-w-52, so the search, not a long name, takes the spare room. A name that does not fit ends in
+// an ellipsis, and the panel shows it whole.
+function AccountMenu({
+  viewer,
+}: {
+  viewer: Exclude<Viewer, { kind: "guest" }>;
+}) {
+  const name = nameOf(viewer);
   return (
-    // Between min-w-28 and max-w-52, so the search, not a long name, takes the spare room. A name that does not fit ends
-    // in an ellipsis, and the menu shows it whole.
-    <div ref={root} className="relative hidden max-w-52 min-w-28 lg:block">
-      <button
-        ref={button}
-        type="button"
-        aria-expanded={open}
-        aria-controls={panelId}
-        onClick={() => setOpen(!open)}
-        className="flex h-10 max-w-full items-center gap-1.5 rounded-sm px-2.5 text-base font-bold text-navy transition-colors hover:text-blue focus-ring"
-      >
-        <span className="truncate">{name}</span>
-        <ChevronDown
-          aria-hidden="true"
-          className={`size-4 flex-none transition-transform ${open ? "rotate-180" : ""}`}
-        />
-      </button>
-      <div
-        id={panelId}
-        hidden={!open}
-        className="absolute top-full right-0 z-20 mt-2 w-max max-w-80 rounded-md border-2 bg-white p-1.5 shadow-hard-sm"
-      >
-        <p className="border-b-2 border-dashed border-divider px-3 pt-1.5 pb-2.5 mb-1.5 text-small text-muted">
-          Ingresaste como
-          <strong className="block text-base text-navy">{name}</strong>
-        </p>
-        {/* The admin's orders are in the panel, with everyone's. */}
-        <Link
-          href={admin ? "/admin" : "/pedidos"}
-          onClick={() => setOpen(false)}
-          className={`block ${menuItemClasses}`}
-        >
-          {admin ? "Panel" : "Mis pedidos"}
-        </Link>
-        <form action={logOut}>
-          <button type="submit" className={menuItemClasses}>
-            Salir
-          </button>
-        </form>
-      </div>
-    </div>
+    <HeaderMenu
+      label={<span className="truncate">{name}</span>}
+      className="hidden max-w-52 min-w-28 lg:block"
+      buttonClassName="max-w-full px-2.5 text-navy"
+    >
+      {({ open, close }) => (
+        <AccountPanel viewer={viewer} name={name} open={open} close={close} />
+      )}
+    </HeaderMenu>
   );
 }
 

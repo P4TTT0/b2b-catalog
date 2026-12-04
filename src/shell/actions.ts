@@ -4,6 +4,8 @@ import { redirect } from "next/navigation";
 
 import { createSessionClient } from "@/auth/sessionClient";
 
+import { getAccountSummary } from "./accountSummary";
+
 export async function logOut() {
   const supabase = await createSessionClient();
   try {
@@ -16,4 +18,10 @@ export async function logOut() {
     await supabase.auth.signOut({ scope: "local" }).catch(() => {});
   }
   redirect("/");
+}
+
+// A read, as an action: the header's account panel asks for it each time it opens, so its numbers are fresh without
+// costing a query on every page.
+export async function loadAccountSummary() {
+  return getAccountSummary();
 }
