@@ -243,6 +243,9 @@
       transparent 88%
     ) -0.3em
     0 / calc(100% + 0.3em) 100% no-repeat;
+  /* A title that wraps gets the stroke under each line, not one stroke stretched across them. */
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
 }
 
 /* A card that enters the page slides in from the right. */

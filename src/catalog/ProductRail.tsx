@@ -94,9 +94,10 @@ export function ProductRail({
     <section aria-labelledby={id} className="flex flex-col gap-5">
       {/* One row on every screen: on phones the title and the button's padding shrink so "Ver todas" never drops below. */}
       <div className="flex items-center justify-between gap-3">
+        {/* Inline flow, not flex: a title that wraps keeps the highlight under each line and the sparks after its last word. */}
         <h2
           id={id}
-          className="flex min-w-0 items-start gap-1 text-section text-navy max-sm:text-[1.75rem]"
+          className="min-w-0 text-section text-navy max-sm:text-[1.75rem]"
         >
           <span className="highlight">{title}</span>
           <Sparks />
@@ -213,7 +214,7 @@ function Sparks() {
     <svg
       aria-hidden="true"
       viewBox="0 0 20 20"
-      className="mt-1 size-5 flex-none text-navy"
+      className="ml-1 inline-block size-5 align-top text-navy"
       fill="none"
       stroke="currentColor"
       strokeWidth="2"

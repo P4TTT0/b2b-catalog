@@ -31,7 +31,7 @@ export default function HomePage() {
       <PencilDoodle />
       {/* First stop, the top of the page: the margin puts the snap position above 0, so it clamps there. */}
       <div className="page-width snap-start snap-always scroll-mt-10">
-        <Hero />
+        <Hero news={news} />
       </div>
       <Suspense
         fallback={
@@ -163,7 +163,7 @@ const FAN_MEDIA = "(width >= 64rem)";
 // From xl the panel has a fixed height and the fan is sized from it, so a wider screen widens the panel without stretching the fan.
 // On short screens (a 768 px laptop) that height gives way to the viewport, minus the header and a bottom margin like the top one.
 // Below lg a row of upright pencils is the panel's bottom edge instead. One <picture>, so each screen downloads only its photo.
-function Hero() {
+function Hero({ news }: { news: Promise<Product[]> }) {
   const {
     props: { src: rowSrc, srcSet: rowSrcSet, sizes: rowSizes },
   } = getImageProps({
@@ -210,21 +210,10 @@ function Hero() {
         <p className="text-navy lg:max-w-md">
           Más de 25 años acompañando a librerías, papelerías y emprendedores.
         </p>
-        {/* One row always: on phones the buttons slim down, and below about 340 px their labels wrap instead. */}
-        <div className="flex justify-center gap-3 pt-2 sm:gap-4 lg:justify-start">
-          <Link
-            href={NEWS_HREF}
-            className={`${buttonClasses("primary")} max-sm:px-3`}
-          >
-            Ver novedades
-          </Link>
-          <Link
-            href="/categorias"
-            className={`${buttonClasses("secondary")} max-sm:px-3`}
-          >
-            Ver catálogo
-          </Link>
-        </div>
+        {/* While the news load both buttons show: there are almost always news, so the hero rarely shifts. */}
+        <Suspense fallback={<HeroButtons withNews />}>
+          <HeroButtonsForNews news={news} />
+        </Suspense>
       </div>
       {/* Row: a band across the bottom edge, bled to the panel's sides, showing the tips and a bit of each pencil.
           From lg the band is gone (contents) and the fan is placed against the panel: top edge inside it and the meeting
@@ -239,5 +228,32 @@ function Hero() {
         />
       </picture>
     </section>
+  );
+}
+
+function HeroButtonsForNews({ news }: { news: Promise<Product[]> }) {
+  return <HeroButtons withNews={use(news).length > 0} />;
+}
+
+// One row always: on phones the buttons slim down, and below about 340 px their labels wrap instead.
+// Without news, "Ver catálogo" is left alone and takes the room of both.
+function HeroButtons({ withNews }: { withNews: boolean }) {
+  return (
+    <div className="flex justify-center gap-3 pt-2 sm:gap-4 lg:justify-start">
+      {withNews && (
+        <Link
+          href={NEWS_HREF}
+          className={`${buttonClasses("primary")} max-sm:px-3`}
+        >
+          Ver novedades
+        </Link>
+      )}
+      <Link
+        href="/categorias"
+        className={`${buttonClasses("secondary")} ${withNews ? "max-sm:px-3" : "w-60 sm:w-68"}`}
+      >
+        Ver catálogo
+      </Link>
+    </div>
   );
 }

@@ -47,7 +47,9 @@ export function CategoryTile({
       className={tileClasses}
     >
       <TileIcon icon={categoryIcon(icon)} accent={accent} />
-      <span className="min-w-0">{name}</span>
+      {/* On phones a long word ("manualidades") is wider than the text column: two lines at most and an ellipsis keep
+          every tile one height. */}
+      <span className="line-clamp-2 min-w-0 text-ellipsis">{name}</span>
     </Link>
   );
 }
