@@ -65,6 +65,17 @@ test("a rail with no products is not rendered", async () => {
   expect(screen.queryByRole("region", { name: "Novedades" })).toBeNull();
 });
 
+test("without news the hero links only to the catalog", async () => {
+  home.getNews.mockResolvedValue([]);
+  await renderHome();
+
+  const hero = screen.getByRole("heading", { level: 1 }).parentElement!;
+  await within(hero).findByRole("link", { name: "Ver catálogo" });
+  expect(
+    within(hero).queryByRole("link", { name: "Ver novedades" }),
+  ).toBeNull();
+});
+
 test("with news and offers there is no catalog sample, and the categories close the page", async () => {
   await renderHome();
 
