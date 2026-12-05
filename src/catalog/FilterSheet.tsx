@@ -81,8 +81,9 @@ export function FilterSheet({
 
   return (
     <>
-      {/* Opaque, so the products scroll under it without showing through. */}
-      <div className="sticky top-[calc(var(--mobile-header-height)+var(--notice-height,0px))] z-10 -mx-(--page-gutter) bg-cream px-(--page-gutter) py-2 lg:hidden">
+      {/* The button floats over the products with no band behind it; the wrapper lets taps beside it through. z-20
+          clears the cards' actions (z-10), which come later in the page, and stays under the header (z-30). */}
+      <div className="pointer-events-none sticky top-[calc(var(--mobile-header-height)+var(--notice-height,0px))] z-20 py-2 lg:hidden *:pointer-events-auto">
         <button
           type="button"
           ref={trigger}
