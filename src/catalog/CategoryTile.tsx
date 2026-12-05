@@ -44,12 +44,12 @@ export function CategoryTile({
     <Link
       href={`/categorias/${slug}`}
       onClick={onNavigate}
-      // On phones with two tiles a row, the icon goes above the name: beside it, a long word ("manualidades") is wider than
-      // the text column. Narrower phones have one tile a row (CategoryGrid), with room for the icon beside the name.
-      className={`${tileClasses} min-[22rem]:max-sm:flex-col min-[22rem]:max-sm:items-start min-[22rem]:max-sm:gap-2`}
+      className={tileClasses}
     >
       <TileIcon icon={categoryIcon(icon)} accent={accent} />
-      <span className="min-w-0">{name}</span>
+      {/* On phones a long word ("manualidades") is wider than the text column: two lines at most and an ellipsis keep
+          every tile one height. */}
+      <span className="line-clamp-2 min-w-0 text-ellipsis">{name}</span>
     </Link>
   );
 }

@@ -13,8 +13,7 @@ export function CategoryGrid({ categories }: { categories: Category[] }) {
         {categories.map((category) => (
           <li
             key={category.slug}
-            // One column on very narrow phones: two tiles there are narrower than a long word, even with the icon above it.
-            className="w-full min-[22rem]:w-[calc((100%-0.75rem)/2)] md:w-[calc((100%-2rem)/3)]"
+            className="w-[calc((100%-0.75rem)/2)] md:w-[calc((100%-2rem)/3)]"
           >
             <CategoryTile category={category} />
           </li>
