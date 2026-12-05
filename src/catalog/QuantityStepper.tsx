@@ -9,7 +9,8 @@ import { QuantitySelect, quantityOptions } from "./QuantitySelect";
 // the number lists them all. Shared by the product page and the cart; the label lives with the caller (labelledBy).
 // optional is a variant's rule: it may be left out, so from 0 "+" jumps to the minimum and at the minimum "−" goes back
 // to 0.
-// compact is the cart line's size: 34 px tall and about 108 px wide, with room for a three-digit quantity.
+// compact is the cart line's size: 40 px tall and 128 px wide, buttons a thumb hits without opening the list, and
+// room for a three-digit quantity.
 // addDisabled stops "+" alone, for a line that can still shrink but should not grow.
 export function QuantityStepper({
   value,
@@ -36,7 +37,7 @@ export function QuantityStepper({
       role="group"
       aria-labelledby={labelledBy}
       className={`quantity-stepper flex items-center overflow-hidden rounded-md border-2 bg-white ${
-        compact ? "h-[34px] w-27" : "h-14"
+        compact ? "h-10 w-32" : "h-14"
       }`}
     >
       <StepButton
@@ -101,7 +102,7 @@ function StepButton({
       aria-label={label}
       disabled={disabled}
       onClick={onClick}
-      className={`flex h-full flex-none items-center justify-center text-navy ${compact ? "w-8" : "w-14"} transition-colors not-disabled:hover:bg-surface disabled:cursor-not-allowed disabled:bg-agotado-bg disabled:text-line`}
+      className={`flex h-full flex-none items-center justify-center text-navy ${compact ? "w-10" : "w-14"} transition-colors not-disabled:hover:bg-surface disabled:cursor-not-allowed disabled:bg-agotado-bg disabled:text-line`}
     >
       {children}
     </button>
