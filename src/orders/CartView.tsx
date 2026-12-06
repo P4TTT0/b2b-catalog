@@ -136,7 +136,7 @@ export function CartViewSkeleton() {
               </div>
             </div>
             <div className="flex items-center justify-between gap-3">
-              <Bone className="h-[34px] w-27" />
+              <Bone className="h-10 w-32" />
               <TextBone className="w-28 text-[21px] leading-none" />
             </div>
           </div>
