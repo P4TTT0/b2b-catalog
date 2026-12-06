@@ -210,8 +210,8 @@ function Hero({ news }: { news: Promise<Product[]> }) {
         <p className="text-navy lg:max-w-md">
           Más de 25 años acompañando a librerías, papelerías y emprendedores.
         </p>
-        {/* While the news load both buttons show: there are almost always news, so the hero rarely shifts. */}
-        <Suspense fallback={<HeroButtons withNews />}>
+        {/* While the news load only "Ver catálogo" shows: a button that appears is fine, one that vanishes is not. */}
+        <Suspense fallback={<HeroButtons withNews={false} />}>
           <HeroButtonsForNews news={news} />
         </Suspense>
       </div>

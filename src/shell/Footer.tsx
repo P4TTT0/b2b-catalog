@@ -72,7 +72,7 @@ export async function WhatsAppLink() {
       aria-label="WhatsApp de Distribuidora Lionel (se abre en otra pestaña)"
       className={`${pressable} w-11`}
     >
-      <WhatsAppIcon className="size-5" />
+      <WhatsAppIcon className="size-6" />
     </a>
   );
 }
@@ -88,7 +88,7 @@ export async function InstagramLink() {
       aria-label="Instagram de Distribuidora Lionel (se abre en otra pestaña)"
       className={`${pressable} w-11`}
     >
-      <InstagramIcon className="size-5" />
+      <InstagramIcon className="size-6" />
     </a>
   );
 }
