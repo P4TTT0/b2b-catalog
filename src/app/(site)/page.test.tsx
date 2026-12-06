@@ -76,6 +76,23 @@ test("without news the hero links only to the catalog", async () => {
   ).toBeNull();
 });
 
+test("the hero shows the news button only once the news arrive", async () => {
+  let resolveNews!: (news: Product[]) => void;
+  home.getNews.mockReturnValue(
+    new Promise((resolve) => (resolveNews = resolve)),
+  );
+  await renderHome();
+
+  const hero = screen.getByRole("heading", { level: 1 }).parentElement!;
+  within(hero).getByRole("link", { name: "Ver catálogo" });
+  expect(
+    within(hero).queryByRole("link", { name: "Ver novedades" }),
+  ).toBeNull();
+
+  await act(async () => resolveNews(products("Novedad", 3)));
+  within(hero).getByRole("link", { name: "Ver novedades" });
+});
+
 test("with news and offers there is no catalog sample, and the categories close the page", async () => {
   await renderHome();
 
