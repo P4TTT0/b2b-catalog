@@ -19,9 +19,6 @@ const focus =
 const pressable =
   "flex h-11 items-center justify-center rounded-md border-2 border-navy bg-white font-bold text-navy shadow-[3px_3px_0_var(--color-celeste)] transition-[translate,box-shadow] hover:-translate-y-0.5 hover:shadow-[4px_5px_0_var(--color-celeste)] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-celeste";
 
-// The brands' light colors fade on the white button: a short navy shadow outlines the icon.
-const brandIcon = "size-6 drop-shadow-[0_1px_1px_rgb(10_36_99/0.45)]";
-
 // One compact band: the brand, the WhatsApp and the Instagram; under it the copyright and the email. The catalog, the account and
 // the cart live in the header.
 export function Footer() {
@@ -75,7 +72,7 @@ export async function WhatsAppLink() {
       aria-label="WhatsApp de Distribuidora Lionel (se abre en otra pestaña)"
       className={`${pressable} w-11`}
     >
-      <WhatsAppIcon className={brandIcon} />
+      <WhatsAppIcon className="size-6" />
     </a>
   );
 }
@@ -91,7 +88,7 @@ export async function InstagramLink() {
       aria-label="Instagram de Distribuidora Lionel (se abre en otra pestaña)"
       className={`${pressable} w-11`}
     >
-      <InstagramIcon className={brandIcon} />
+      <InstagramIcon className="size-6" />
     </a>
   );
 }
