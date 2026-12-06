@@ -70,8 +70,6 @@ The job is skipped while either variable is unset. The app's environment variabl
 - [@P4TTT0](https://github.com/P4TTT0)
 - [@matigthb](https://github.com/matigthb)
 
-Client: José.
-
 ## Contributing
 
 Read [AGENTS.md](AGENTS.md) for the workflow, conventions and product rules.
