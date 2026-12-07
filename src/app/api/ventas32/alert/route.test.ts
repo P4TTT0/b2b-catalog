@@ -46,10 +46,10 @@ afterEach(() => vi.useRealTimers());
 beforeEach(() => {
   vi.clearAllMocks();
   vi.stubEnv("CRON_SECRET", "cron");
-  vi.useFakeTimers({ now: new Date("2026-11-28T12:30:00Z"), toFake: ["Date"] });
+  vi.useFakeTimers({ now: new Date("2026-11-26T15:00:00Z"), toFake: ["Date"] });
   vi.spyOn(console, "error").mockImplementation(() => {});
   mocks.limit.mockResolvedValue({
-    data: [{ received_at: hoursAgo(24.5) }],
+    data: [{ received_at: hoursAgo(50) }],
     error: null,
   });
   mocks.maybeSingle.mockResolvedValue({ data: null, error: null });
@@ -64,7 +64,7 @@ test("answers 503 without a configured secret and 401 with a wrong one", async (
   expect(mocks.sendEmail).not.toHaveBeenCalled();
 });
 
-test("emails the distributor when the last success is over a day old", async () => {
+test("emails the distributor when the last success is over two business days old", async () => {
   const response = await call();
 
   expect(await response.json()).toEqual({ sent: true });
@@ -73,12 +73,12 @@ test("emails the distributor when the last success is over a day old", async () 
   );
 });
 
-test("records the send, so the next email waits 24 hours", async () => {
+test("records the send, so the next email waits 24 weekday hours", async () => {
   await call();
 
   expect(mocks.upsert).toHaveBeenCalledWith({
     id: true,
-    sent_at: "2026-11-28T12:30:00.000Z",
+    sent_at: "2026-11-26T15:00:00.000Z",
   });
 });
 
@@ -116,7 +116,7 @@ test("stays quiet when the sync is recent", async () => {
   expect(mocks.sendEmail).not.toHaveBeenCalled();
 });
 
-test("does not email again within a day of the last email", async () => {
+test("does not email again within 24 hours of the last email", async () => {
   mocks.maybeSingle.mockResolvedValue({
     data: { sent_at: hoursAgo(3) },
     error: null,

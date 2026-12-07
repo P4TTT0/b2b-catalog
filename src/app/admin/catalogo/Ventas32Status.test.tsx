@@ -32,13 +32,25 @@ test("a recent sync reads as fine", () => {
   expect(chip().className).not.toContain("text-error");
 });
 
-test("a success older than a day is flagged", () => {
+test("a sync from the day before the weekend is not flagged on the weekend", () => {
+  // now is a Saturday: 30 hours ago is Friday morning.
   const last = ok(30 * 60);
   render(
     <Ventas32StatusLine status={{ lastAttempt: last, lastOk: last, now }} />,
   );
 
-  expect(chip().textContent).toBe("Ventas 32: última sincronización ayer");
+  expect(chip().textContent).toBe("Ventas 32: sincronizado ayer");
+  expect(chip().className).not.toContain("text-error");
+});
+
+test("a success more than two business days old is flagged", () => {
+  // Three days before Saturday 2026-11-28 is Wednesday: 60 weekday hours since.
+  const last = ok(72 * 60);
+  render(
+    <Ventas32StatusLine status={{ lastAttempt: last, lastOk: last, now }} />,
+  );
+
+  expect(chip().textContent).toContain("última sincronización");
   expect(chip().className).toContain("text-error");
 });
 

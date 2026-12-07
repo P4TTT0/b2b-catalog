@@ -42,7 +42,8 @@ export async function GET(request: Request) {
 
   const { email } = await getSiteSettings();
   const lines = [
-    "No llegan precios nuevos desde hace más de un día.",
+    "No llegan precios nuevos desde hace más de dos días hábiles.",
+    "Si esos días no se trabajó, podés ignorar este aviso.",
     "Revisá que la PC donde está Ventas 32 esté encendida y con internet. El detalle está en el panel, en Catálogo.",
   ];
   try {
