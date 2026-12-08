@@ -11,7 +11,7 @@ import {
 } from "react";
 
 // Pointer events move less than this before it counts as a click, not a drag.
-const DRAG_THRESHOLD = 5;
+export const DRAG_THRESHOLD = 5;
 
 // Reorders a list by dragging with mouse, pen and touch (the HTML5 drag-and-drop API does not fire on touch screens)
 // and with the arrow keys. `itemProps(id)` goes on each item and `gripProps(id)` on the element that starts the drag
