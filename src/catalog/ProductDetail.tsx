@@ -4,6 +4,7 @@ import { DiscountBadge } from "@/ui/Badge";
 import { buttonClasses } from "@/ui/Button";
 import { Bone, LoadingStatus, TextBone } from "@/ui/Skeleton";
 
+import { BackLink } from "./BackLink";
 import { Breadcrumb } from "./Breadcrumb";
 import { ProductCard } from "./ProductCard";
 import { ProductGallery } from "./ProductGallery";
@@ -37,21 +38,24 @@ export function ProductDetail({
   return (
     <main className="page-width flex flex-col gap-12 pt-4 lg:gap-16 lg:pt-8">
       <div className="flex flex-col gap-6">
-        <Breadcrumb
-          links={[
-            { href: categoryHref, label: category.name },
-            // The only place the subcategory shows: the trail, after the category.
-            ...(subcategory
-              ? [
-                  {
-                    href: `/categorias/${subcategory.slug}`,
-                    label: subcategory.name,
-                  },
-                ]
-              : []),
-          ]}
-          current={name}
-        />
+        <div className="flex flex-col items-start gap-3">
+          <BackLink fallback={categoryHref} />
+          <Breadcrumb
+            links={[
+              { href: categoryHref, label: category.name },
+              // The only place the subcategory shows: the trail, after the category.
+              ...(subcategory
+                ? [
+                    {
+                      href: `/categorias/${subcategory.slug}`,
+                      label: subcategory.name,
+                    },
+                  ]
+                : []),
+            ]}
+            current={name}
+          />
+        </div>
 
         {/* From lg the panel is at least as tall as the photo, with its button at the bottom, so neither leaves a gap. */}
         <div className="grid gap-8 lg:grid-cols-2 lg:gap-12">
@@ -169,7 +173,10 @@ export function ProductDetailSkeleton() {
   return (
     <main className="page-width flex flex-col gap-6 pt-4 lg:pt-8">
       <LoadingStatus label="Cargando el producto…" />
-      <TextBone className="w-48 text-small" />
+      <div className="flex flex-col items-start gap-3">
+        <TextBone className="w-20" />
+        <TextBone className="w-48 text-small" />
+      </div>
       <div className="grid gap-8 lg:grid-cols-2 lg:gap-12">
         <div className="aspect-4/3 rounded-lg border-2 bg-surface shadow-[6px_6px_0_var(--color-celeste)] lg:self-start" />
         <div className="flex flex-col overflow-hidden rounded-lg border-2 bg-white shadow-hard">
