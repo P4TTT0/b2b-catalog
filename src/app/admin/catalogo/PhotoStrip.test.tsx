@@ -1,5 +1,5 @@
 import { act, fireEvent, render, screen } from "@testing-library/react";
-import { beforeEach, expect, test, vi } from "vitest";
+import { beforeAll, beforeEach, expect, test, vi } from "vitest";
 
 import { ActionHintProvider } from "@/ui/ActionHint";
 
@@ -25,6 +25,17 @@ const renderStrip = (list = images) =>
       <PhotoStrip code="41210" images={list} />
     </ActionHintProvider>,
   );
+
+// jsdom does not implement modal dialogs: the stubs set and remove the open attribute and fire the close event.
+beforeAll(() => {
+  HTMLDialogElement.prototype.showModal = function () {
+    this.setAttribute("open", "");
+  };
+  HTMLDialogElement.prototype.close = function () {
+    this.removeAttribute("open");
+    this.dispatchEvent(new Event("close"));
+  };
+});
 
 beforeEach(() => {
   vi.mocked(deleteProductImage).mockReset();
@@ -286,4 +297,52 @@ test("the thumbnail also goes when the new photo reaches the list before the upl
   expect(screen.getAllByRole("button", { name: "Agregar fotos" })).toHaveLength(
     1,
   );
+});
+
+test("a click on a photo opens it large, and the arrows go through the others", () => {
+  renderStrip();
+
+  fireEvent.click(screen.getByRole("img", { name: "Foto 2" }));
+
+  const viewer = screen.getByRole("dialog", { name: "Foto 2 de 3" });
+  fireEvent.click(screen.getByRole("button", { name: "Foto siguiente" }));
+  expect(viewer.getAttribute("aria-label")).toBe("Foto 3 de 3");
+  expect(
+    screen
+      .getByRole("button", { name: "Foto siguiente" })
+      .hasAttribute("disabled"),
+  ).toBe(true);
+  fireEvent.keyDown(viewer, { key: "ArrowLeft" });
+  expect(viewer.getAttribute("aria-label")).toBe("Foto 2 de 3");
+
+  fireEvent.click(screen.getByRole("button", { name: "Cerrar" }));
+  expect(screen.queryByRole("dialog")).toBeNull();
+});
+
+test("Enter on a focused photo opens it, and a drag does not", () => {
+  renderStrip();
+
+  fireEvent.pointerDown(photo(1), { clientX: 0, clientY: 0 });
+  fireEvent.click(photo(1), { clientX: 40, clientY: 0 });
+  expect(screen.queryByRole("dialog")).toBeNull();
+
+  fireEvent.keyDown(photo(1), { key: "Enter" });
+  screen.getByRole("dialog", { name: "Foto 1 de 3" });
+});
+
+test("closing the large photo does not reach the drawer around it", () => {
+  const drawerClosed = vi.fn();
+  render(
+    <ActionHintProvider>
+      <dialog open onClose={drawerClosed}>
+        <PhotoStrip code="41210" images={images} />
+      </dialog>
+    </ActionHintProvider>,
+  );
+
+  fireEvent.click(screen.getByRole("img", { name: "Foto 1" }));
+  fireEvent.click(screen.getByRole("button", { name: "Cerrar" }));
+
+  expect(screen.queryByRole("dialog", { name: /de 3/ })).toBeNull();
+  expect(drawerClosed).not.toHaveBeenCalled();
 });
