@@ -357,13 +357,18 @@ test("the novelty date is editable, fills with 30 days and clears", () => {
   expect(date.value).toBe("");
 });
 
-test("changing the step moves the minimum to the nearest multiple, with no error", () => {
-  renderPanel({ minQuantity: 6, step: 6 });
+test("changing the step leaves the minimum as typed and flags the pair", () => {
+  renderPanel({ minQuantity: 20, step: 20 });
 
+  fireEvent.change(field("Se vende de a"), { target: { value: "2" } });
+  fireEvent.blur(field("Se vende de a"));
   fireEvent.change(field("Se vende de a"), { target: { value: "12" } });
+  fireEvent.blur(field("Se vende de a"));
 
-  expect(field("Cantidad mínima").value).toBe("12");
-  expect(screen.queryByText(/múltiplo de/)).toBeNull();
+  expect(field("Cantidad mínima").value).toBe("20");
+  screen.getByText("La cantidad mínima tiene que ser múltiplo de 12.");
+  expect(field("Cantidad mínima").getAttribute("aria-invalid")).toBe("true");
+  expect(save().hasAttribute("disabled")).toBe(true);
 });
 
 test("no helper text sits under the fields: the hints live in tooltips", async () => {

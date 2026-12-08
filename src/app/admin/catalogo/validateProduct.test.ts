@@ -2,7 +2,6 @@ import { describe, expect, it } from "vitest";
 
 import {
   minQuantityError,
-  snapMinQuantity,
   validateProduct,
   type ProductFields,
 } from "./validateProduct";
@@ -148,19 +147,5 @@ describe("minQuantityError", () => {
     expect(minQuantityError("10", "12")).toBe(
       "La cantidad mínima tiene que ser múltiplo de 12.",
     );
-  });
-});
-
-describe("snapMinQuantity", () => {
-  it("raises the minimum to the smallest multiple of the new step", () => {
-    expect(snapMinQuantity("6", "12")).toBe("12");
-    expect(snapMinQuantity("13", "12")).toBe("24");
-  });
-
-  it("leaves a minimum that already fits, and text that is not a number", () => {
-    expect(snapMinQuantity("24", "12")).toBe("24");
-    expect(snapMinQuantity("", "12")).toBe("");
-    expect(snapMinQuantity("6", "")).toBe("6");
-    expect(snapMinQuantity("6", "0")).toBe("6");
   });
 });
