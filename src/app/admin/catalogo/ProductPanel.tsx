@@ -37,7 +37,6 @@ import { VariantsEditor } from "./VariantsEditor";
 import { useSave } from "./useSave";
 import {
   minQuantityError,
-  snapMinQuantity,
   validateProduct,
   type ProductErrors,
 } from "./validateProduct";
@@ -486,16 +485,8 @@ function ProductForm({
               inputMode="numeric"
               autoComplete="off"
               value={values.step}
-              // A new step moves the minimum to the nearest multiple, so the pair is never left invalid by this edit.
-              onChange={(event) =>
-                update({
-                  step: event.target.value,
-                  minQuantity: snapMinQuantity(
-                    values.minQuantity,
-                    event.target.value,
-                  ),
-                })
-              }
+              // The minimum is never adjusted to fit: an inconsistent pair is flagged on the minimum and blocks saving.
+              onChange={(event) => update({ step: event.target.value })}
               error={errors.step}
               help={
                 <HelpTip label="Cómo funciona el paso de venta">

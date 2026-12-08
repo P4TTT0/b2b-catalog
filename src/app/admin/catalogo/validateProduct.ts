@@ -56,19 +56,6 @@ export function minQuantityError(minQuantity: string, step: string) {
     : `La cantidad mínima tiene que ser múltiplo de ${Number(by)}.`;
 }
 
-// The smallest multiple of the step that is at least the minimum: 6 with a step of 12 becomes 12. The text comes back
-// as it was when either is not a positive whole number, or the minimum already fits.
-export function snapMinQuantity(minQuantity: string, step: string) {
-  const min = minQuantity.trim();
-  const by = step.trim();
-  if (!QUANTITY.test(min) || !QUANTITY.test(by) || Number(by) < 1) {
-    return minQuantity;
-  }
-  return Number(min) % Number(by) === 0
-    ? minQuantity
-    : String(Math.ceil(Number(min) / Number(by)) * Number(by));
-}
-
 // listPrice is the product's list price, read by the server, never sent by the form; null when it has no price row.
 export function validateProduct(
   fields: ProductFields,
