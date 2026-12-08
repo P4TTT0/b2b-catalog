@@ -13,12 +13,13 @@ import {
 } from "react";
 
 import { ActionHint } from "@/ui/ActionHint";
-import { useReorderDrag } from "@/ui/useReorderDrag";
+import { DRAG_THRESHOLD, useReorderDrag } from "@/ui/useReorderDrag";
 
 import { orderedBy } from "./completeOrder";
 import { deleteProductImage, reorderProductImages } from "./photoActions";
 import { ACCEPTED_TYPES, isAcceptedImage } from "./photoResize";
 import { MAX_PHOTOS, uploadPhotos } from "./photoUpload";
+import { PhotoViewer } from "./PhotoViewer";
 import { useSave } from "./useSave";
 
 const focus = "focus-ring";
@@ -43,7 +44,8 @@ type Upload = { file: File; url: string; done: boolean };
 
 // The product's photos in the order the site shows them: the first one is the main photo. At most five. Photos are
 // reordered by dragging one onto another (pointer events, so it works with a finger too), or with the left and right
-// arrow keys while a photo has the focus; image files dropped on the strip, or picked with the empty slot, are added.
+// arrow keys while a photo has the focus; a click that does not drag, or Enter, opens it large. Image files dropped on
+// the strip, or picked with the empty slot, are added.
 // Nothing waits for the server: reordering and deleting (one click) show at once and save in the background, and a photo
 // being uploaded sits in the strip as a pending thumbnail while the admin keeps working.
 export function PhotoStrip({
@@ -101,6 +103,10 @@ export function PhotoStrip({
     return () => all.forEach((url) => URL.revokeObjectURL(url));
   }, []);
   const [filesOver, setFilesOver] = useState(false);
+  // The index of the photo open large, if any.
+  const [viewing, setViewing] = useState<number | null>(null);
+  // Where the last press started: a click that ends away from it was a drag, which reorders instead of opening.
+  const pressed = useRef({ x: 0, y: 0 });
 
   function reorder(ids: string[]) {
     startTransition(async () => {
@@ -199,6 +205,28 @@ export function PhotoStrip({
               {...itemProps(image.id)}
               {...grip}
               style={{ ...grip.style, ...liftStyle(image.id) }}
+              onPointerDownCapture={(event) => {
+                pressed.current = { x: event.clientX, y: event.clientY };
+              }}
+              onClick={(event) => {
+                if ((event.target as Element).closest("button")) return;
+                const moved = Math.hypot(
+                  event.clientX - pressed.current.x,
+                  event.clientY - pressed.current.y,
+                );
+                if (moved < DRAG_THRESHOLD) setViewing(index);
+              }}
+              onKeyDown={(event) => {
+                if (
+                  event.key === "Enter" &&
+                  event.target === event.currentTarget
+                ) {
+                  // Enter would otherwise submit the product form.
+                  event.preventDefault();
+                  setViewing(index);
+                }
+                grip.onKeyDown(event);
+              }}
               tabIndex={0}
               aria-label={`Foto ${index + 1} de ${shown.length}`}
               aria-describedby={helpId}
@@ -286,6 +314,13 @@ export function PhotoStrip({
           </li>
         ))}
       </ul>
+      {viewing !== null && shown.length > 0 && (
+        <PhotoViewer
+          images={shown}
+          start={viewing}
+          onClose={() => setViewing(null)}
+        />
+      )}
       <input
         ref={input}
         type="file"
