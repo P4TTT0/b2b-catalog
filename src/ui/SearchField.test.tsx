@@ -47,6 +47,30 @@ test("the clear button empties the search and applies it", () => {
   expect(onSearch).toHaveBeenCalledWith("");
 });
 
+test("keys typed while a search loads are kept when it arrives", () => {
+  const { rerender } = show();
+  const field = screen.getByRole("searchbox") as HTMLInputElement;
+
+  fireEvent.change(field, { target: { value: "lap" } });
+  act(() => vi.advanceTimersByTime(350));
+  expect(onSearch).toHaveBeenCalledWith("lap");
+  fireEvent.change(field, { target: { value: "lapiz" } });
+
+  rerender(
+    <SearchField
+      id="search"
+      label="Buscar"
+      value="lap"
+      normalize={normalize}
+      onSearch={onSearch}
+    />,
+  );
+
+  expect(field.value).toBe("lapiz");
+  act(() => vi.advanceTimersByTime(350));
+  expect(onSearch).toHaveBeenLastCalledWith("lapiz");
+});
+
 test("the field follows a search that changed from outside", () => {
   const { rerender } = show("birome");
 

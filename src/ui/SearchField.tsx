@@ -28,17 +28,29 @@ export function SearchField({
 }) {
   const [typed, setTyped] = useState(value);
   const [served, setServed] = useState(value);
+  // The searches this field applied that the URL has not reached yet, oldest first.
+  const [asked, setAsked] = useState<string[]>([]);
 
-  // The URL moved on its own (back button, another link): the field follows it.
   if (served !== value) {
     setServed(value);
-    if (normalize(typed) !== value) setTyped(value);
+    const index = asked.indexOf(value);
+    if (index >= 0) {
+      // A search of this field arrived, maybe after more keys: what is typed stays.
+      setAsked(asked.slice(index + 1));
+    } else {
+      // The URL moved on its own (back button, another link): the field follows it.
+      setAsked([]);
+      if (normalize(typed) !== value) setTyped(value);
+    }
   }
 
   useEffect(() => {
     const wanted = normalize(typed);
     if (wanted === value) return;
-    const timer = setTimeout(() => onSearch(wanted), SEARCH_DELAY_MS);
+    const timer = setTimeout(() => {
+      setAsked((pending) => [...pending, wanted]);
+      onSearch(wanted);
+    }, SEARCH_DELAY_MS);
     return () => clearTimeout(timer);
   }, [typed, value, normalize, onSearch]);
 
