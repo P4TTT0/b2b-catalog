@@ -299,7 +299,7 @@ test("the thumbnail also goes when the new photo reaches the list before the upl
   );
 });
 
-test("a click on a photo opens it large, and the arrows go through the others", () => {
+test("a click on a photo opens it large, and the arrows and thumbnails go through the others", () => {
   renderStrip();
 
   fireEvent.click(screen.getByRole("img", { name: "Foto 2" }));
@@ -307,16 +307,27 @@ test("a click on a photo opens it large, and the arrows go through the others", 
   const viewer = screen.getByRole("dialog", { name: "Foto 2 de 3" });
   fireEvent.click(screen.getByRole("button", { name: "Foto siguiente" }));
   expect(viewer.getAttribute("aria-label")).toBe("Foto 3 de 3");
-  expect(
-    screen
-      .getByRole("button", { name: "Foto siguiente" })
-      .hasAttribute("disabled"),
-  ).toBe(true);
+  // The arrows wrap around, like the public gallery's.
+  fireEvent.click(screen.getByRole("button", { name: "Foto siguiente" }));
+  expect(viewer.getAttribute("aria-label")).toBe("Foto 1 de 3");
   fireEvent.keyDown(viewer, { key: "ArrowLeft" });
+  expect(viewer.getAttribute("aria-label")).toBe("Foto 3 de 3");
+  fireEvent.click(screen.getByRole("button", { name: "Ver foto 2" }));
   expect(viewer.getAttribute("aria-label")).toBe("Foto 2 de 3");
 
   fireEvent.click(screen.getByRole("button", { name: "Cerrar" }));
   expect(screen.queryByRole("dialog")).toBeNull();
+});
+
+test("a single photo opens without any way to go to another", () => {
+  renderStrip([images[0]]);
+
+  fireEvent.click(screen.getByRole("img", { name: "Foto 1" }));
+
+  screen.getByRole("dialog", { name: "Foto 1 de 1" });
+  expect(screen.queryByRole("button", { name: "Foto siguiente" })).toBeNull();
+  expect(screen.queryByRole("button", { name: /Ver foto/ })).toBeNull();
+  screen.getByRole("button", { name: "Cerrar" });
 });
 
 test("Enter on a focused photo opens it, and a drag does not", () => {

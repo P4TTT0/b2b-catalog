@@ -4,99 +4,133 @@ import { ChevronLeft, ChevronRight, X } from "lucide-react";
 import Image from "next/image";
 import { useEffect, useRef, useState } from "react";
 
-const control =
-  "flex size-11 flex-none items-center justify-center rounded-md bg-white text-navy shadow-hard-sm hover:bg-surface disabled:opacity-40 disabled:hover:bg-white focus-ring";
+const roundButton =
+  "absolute flex size-10 items-center justify-center rounded-full border-2 bg-white text-navy focus-ring";
+const arrowClasses = `${roundButton} top-1/2 -translate-y-1/2 opacity-0 transition-opacity pointer-events-none group-hover:pointer-events-auto group-hover:opacity-100 group-has-[:focus-visible]:pointer-events-auto group-has-[:focus-visible]:opacity-100 pointer-coarse:pointer-events-auto pointer-coarse:opacity-100`;
 
-// One of the product's photos at full size, over the drawer. A native modal dialog: Escape, the close button or a click
-// around the photo close it, and the left and right arrows (buttons or keys) go through the other photos.
+// One of the product's photos at full size, over the drawer, in the look of the public gallery: the counter and the
+// dots at rest, the arrows and the thumbnails on hover or focus. A native modal dialog: Escape, the close button or a
+// click around the card close it, and the arrow keys go through the other photos.
 export function PhotoViewer({
-  images,
+  urls,
   start,
   onClose,
 }: {
-  images: { id: string; url: string }[];
+  urls: string[];
   start: number;
   onClose: () => void;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const [index, setIndex] = useState(start);
+  const count = urls.length;
   // A photo deleted meanwhile from another tab leaves the index past the end.
-  const current = Math.min(index, images.length - 1);
-  const image = images[current];
+  const current = Math.min(index, count - 1);
 
   useEffect(() => {
     if (!dialog.current?.open) dialog.current?.showModal();
   }, []);
 
-  const go = (step: number) =>
-    setIndex(Math.max(0, Math.min(images.length - 1, current + step)));
+  const go = (offset: number) => setIndex((current + offset + count) % count);
   const close = () => dialog.current?.close();
 
   return (
     <dialog
       ref={dialog}
-      aria-label={`Foto ${current + 1} de ${images.length}`}
+      aria-label={`Foto ${current + 1} de ${count}`}
       // Inside the drawer's dialog React would hand this close to the drawer too, which would close it.
       onClose={(event) => {
         event.stopPropagation();
         onClose();
       }}
       onKeyDown={(event) => {
-        if (event.key === "ArrowLeft") go(-1);
-        if (event.key === "ArrowRight") go(1);
+        if (count < 2) return;
+        const offset = { ArrowLeft: -1, ArrowRight: 1 }[event.key];
+        if (offset === undefined) return;
+        // Otherwise the arrows also scroll the thumbnail strip when it has the focus.
+        event.preventDefault();
+        go(offset);
       }}
-      className="m-0 h-dvh max-h-none w-full max-w-none bg-transparent p-0 backdrop:bg-navy/85"
+      // The card fills the dialog, so a click that lands on the dialog itself is a click on the backdrop.
+      onClick={(event) => event.target === event.currentTarget && close()}
+      className="group m-auto aspect-square h-auto max-h-none w-[min(calc(100vw-2rem),85vh,720px)] max-w-none overflow-hidden rounded-lg border-2 bg-surface p-0 backdrop:bg-navy/85"
     >
-      {/* It fills the dialog, so a click around the photo lands on it: that is the backdrop. */}
-      <div
-        onClick={(event) => event.target === event.currentTarget && close()}
-        className="flex h-full flex-col items-center gap-3 p-4 sm:p-6"
+      <Image
+        src={urls[current]}
+        alt={`Foto ${current + 1}`}
+        fill
+        sizes="720px"
+        className="object-contain p-6 mix-blend-multiply"
+      />
+      <button
+        type="button"
+        onClick={close}
+        aria-label="Cerrar"
+        className={`${roundButton} top-4 left-4`}
       >
-        <div className="flex w-full items-center justify-between gap-3">
-          <p className="font-bold text-white tabular-nums">
-            {current + 1} / {images.length}
-          </p>
+        <X aria-hidden="true" className="size-5" />
+      </button>
+      {count > 1 && (
+        <>
+          <span className="absolute top-4 right-4 rounded-full bg-navy/80 px-2.5 py-0.5 text-small font-bold text-white tabular-nums">
+            <span className="sr-only">Foto </span>
+            {current + 1}/{count}
+          </span>
           <button
             type="button"
-            onClick={close}
-            aria-label="Cerrar"
-            className={control}
-          >
-            <X aria-hidden="true" className="size-5" />
-          </button>
-        </div>
-        <div className="flex min-h-0 w-full flex-1 items-center gap-3">
-          <button
-            type="button"
-            onClick={() => go(-1)}
-            disabled={current === 0}
             aria-label="Foto anterior"
-            className={control}
+            onClick={() => go(-1)}
+            className={`${arrowClasses} left-3`}
           >
-            <ChevronLeft aria-hidden="true" className="size-6" />
+            <ChevronLeft aria-hidden="true" className="size-5" />
           </button>
-          <div className="relative h-full min-w-0 flex-1 overflow-hidden rounded-md bg-white">
-            {image && (
-              <Image
-                src={image.url}
-                alt={`Foto ${current + 1}`}
-                fill
-                sizes="100vw"
-                className="object-contain p-2"
-              />
-            )}
-          </div>
           <button
             type="button"
-            onClick={() => go(1)}
-            disabled={current === images.length - 1}
             aria-label="Foto siguiente"
-            className={control}
+            onClick={() => go(1)}
+            className={`${arrowClasses} right-3`}
           >
-            <ChevronRight aria-hidden="true" className="size-6" />
+            <ChevronRight aria-hidden="true" className="size-5" />
           </button>
-        </div>
-      </div>
+          <div
+            aria-hidden="true"
+            className="absolute bottom-4 left-1/2 flex -translate-x-1/2 gap-1.5 transition-opacity group-has-[:focus-visible]:opacity-0 group-hover:opacity-0"
+          >
+            {urls.map((url, position) => (
+              <span
+                key={position}
+                className={`h-2 rounded-full transition-[width,background-color] ${
+                  position === current ? "w-5 bg-navy" : "w-2 bg-navy/25"
+                }`}
+              />
+            ))}
+          </div>
+          <ul className="pointer-events-none absolute bottom-3 left-1/2 flex w-fit max-w-[calc(100%-1.5rem)] -translate-x-1/2 translate-y-2 gap-2 overflow-x-auto rounded-md border-2 bg-paper/90 p-2 opacity-0 transition-[opacity,translate] group-has-[:focus-visible]:pointer-events-auto group-has-[:focus-visible]:translate-y-0 group-has-[:focus-visible]:opacity-100 group-hover:pointer-events-auto group-hover:translate-y-0 group-hover:opacity-100">
+            {urls.map((url, position) => (
+              <li key={position} className="flex-none">
+                <button
+                  type="button"
+                  aria-label={`Ver foto ${position + 1}`}
+                  aria-current={position === current ? "true" : undefined}
+                  onClick={() => setIndex(position)}
+                  className={`relative block size-13 overflow-hidden rounded-sm border-2 bg-surface transition-colors focus-ring ${
+                    position === current
+                      ? "border-navy"
+                      : "border-divider hover:border-blue"
+                  }`}
+                >
+                  <Image
+                    src={url}
+                    alt=""
+                    fill
+                    sizes="52px"
+                    className="object-contain p-1 mix-blend-multiply"
+                  />
+                </button>
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
     </dialog>
   );
 }
