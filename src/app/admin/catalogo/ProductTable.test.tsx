@@ -1,5 +1,5 @@
 import { act, fireEvent, render, screen } from "@testing-library/react";
-import { beforeEach, expect, test, vi } from "vitest";
+import { beforeAll, beforeEach, expect, test, vi } from "vitest";
 
 import { assignCategory, markSoldOut, setSoldOut } from "./actions";
 import { CatalogLoadingProvider } from "./CatalogLoading";
@@ -27,14 +27,13 @@ const row = (code: string, over: Partial<AdminProductRow> = {}) => ({
   forReview: false,
   isNew: false,
   onSale: false,
-  photos: 1,
-  photoUrl: null as string | null,
+  photoUrls: ["/a.jpg"],
   ...over,
 });
 const rows = [
   row("A1"),
   row("B2", { soldOut: true }),
-  row("C3", { photos: 0 }),
+  row("C3", { photoUrls: [] }),
 ];
 const categories = [
   { id: "c-escritura", name: "Escritura", parent: null },
@@ -62,6 +61,17 @@ function renderTable(readOnly = false) {
 
 const sold = (code: string) =>
   screen.getByRole("switch", { name: `Agotado ${code}` });
+
+// jsdom does not implement modal dialogs: the stubs set and remove the open attribute and fire the close event.
+beforeAll(() => {
+  HTMLDialogElement.prototype.showModal = function () {
+    this.setAttribute("open", "");
+  };
+  HTMLDialogElement.prototype.close = function () {
+    this.removeAttribute("open");
+    this.dispatchEvent(new Event("close"));
+  };
+});
 
 beforeEach(() => {
   push.mockReset();
@@ -332,6 +342,38 @@ test("image files dropped on the photo cell are uploaded to that product", async
 
   expect(uploadPhotos).toHaveBeenCalledWith("C3", [file], 0);
   expect(screen.queryByText("Subimos 1 foto.")).toBeNull();
+});
+
+test("the thumbnail opens the product's photos without opening its panel", () => {
+  render(
+    <CatalogLoadingProvider>
+      <ProductTable
+        rows={[row("A1", { photoUrls: ["/a.jpg", "/b.jpg"] })]}
+        hrefs={hrefs}
+        readOnly={false}
+        categories={categories}
+      />
+    </CatalogLoadingProvider>,
+  );
+
+  fireEvent.click(screen.getByRole("button", { name: "Ver fotos de A1" }));
+
+  screen.getByRole("dialog", { name: "Foto 1 de 2" });
+  fireEvent.click(screen.getByRole("button", { name: "Ver foto 2" }));
+  screen.getByRole("dialog", { name: "Foto 2 de 2" });
+  // The backdrop is the dialog itself.
+  fireEvent.click(screen.getByRole("dialog"));
+  expect(screen.queryByRole("dialog")).toBeNull();
+  expect(push).not.toHaveBeenCalled();
+});
+
+test("a product without photos has no thumbnail button", () => {
+  renderTable();
+
+  expect(screen.getAllByRole("button", { name: /Ver fotos de/ })).toHaveLength(
+    2,
+  );
+  expect(screen.queryByRole("button", { name: "Ver fotos de C3" })).toBeNull();
 });
 
 test("a product on sale shows its list price struck through above the sale price", () => {

@@ -23,6 +23,7 @@ import {
   categoryPath,
   type CategoryChoice,
 } from "./categorias/categoryChoices";
+import { PhotoViewer } from "./PhotoViewer";
 import { uploadPhotos } from "./photoUpload";
 import { useReport, useSave } from "./useSave";
 
@@ -59,57 +60,77 @@ function Photos({ row }: { row: AdminProductRow }) {
   const report = useReport();
   const [over, setOver] = useState(false);
   const [uploading, setUploading] = useState(false);
+  const [viewing, setViewing] = useState(false);
+  const count = row.photoUrls.length;
 
   async function drop(files: File[]) {
     setUploading(true);
     try {
-      report(await uploadPhotos(row.code, files, row.photos));
+      report(await uploadPhotos(row.code, files, count));
     } finally {
       setUploading(false);
     }
   }
 
   return (
-    <div
-      onDragOver={(event) => {
-        event.preventDefault();
-        setOver(true);
-      }}
-      onDragLeave={() => setOver(false)}
-      onDrop={(event) => {
-        event.preventDefault();
-        setOver(false);
-        void drop([...event.dataTransfer.files]);
-      }}
-      title={row.photos === 0 ? "Soltá fotos acá" : `${row.photos} de 5 fotos`}
-      className={`relative flex size-14 items-center justify-center overflow-hidden rounded-sm border-2 bg-white text-muted ${
-        over
-          ? "border-blue outline-2 outline-offset-2 outline-blue"
-          : row.photos > 0
-            ? "border-divider"
-            : "border-dashed border-line"
-      } ${uploading ? "animate-pulse motion-reduce:animate-none" : ""}`}
-    >
-      {row.photoUrl ? (
-        <Image
-          src={row.photoUrl}
-          alt=""
-          fill
-          sizes="56px"
-          className="object-contain p-0.5"
-        />
-      ) : (
-        <ImagePlus aria-hidden="true" className="size-5" />
-      )}
-      {row.photos > 1 && (
-        <span className="absolute right-0 bottom-0 rounded-tl-sm bg-navy px-1 text-[11px] leading-4 font-bold text-white">
-          {row.photos}
+    <>
+      <div
+        onDragOver={(event) => {
+          event.preventDefault();
+          setOver(true);
+        }}
+        onDragLeave={() => setOver(false)}
+        onDrop={(event) => {
+          event.preventDefault();
+          setOver(false);
+          void drop([...event.dataTransfer.files]);
+        }}
+        title={count === 0 ? "Soltá fotos acá" : `${count} de 5 fotos`}
+        className={`relative flex size-14 items-center justify-center overflow-hidden rounded-sm border-2 bg-white text-muted ${
+          over
+            ? "border-blue outline-2 outline-offset-2 outline-blue"
+            : count > 0
+              ? "border-divider"
+              : "border-dashed border-line"
+        } ${uploading ? "animate-pulse motion-reduce:animate-none" : ""}`}
+      >
+        {count > 0 ? (
+          // A button, so a click opens the photos and the row does not open its panel under it.
+          <button
+            type="button"
+            onClick={() => setViewing(true)}
+            aria-label={`Ver fotos de ${row.code}`}
+            className={`absolute inset-0 ${focus}`}
+          >
+            <Image
+              src={row.photoUrls[0]}
+              alt=""
+              fill
+              sizes="56px"
+              className="object-contain p-0.5"
+            />
+          </button>
+        ) : (
+          <ImagePlus aria-hidden="true" className="size-5" />
+        )}
+        {count > 1 && (
+          <span className="pointer-events-none absolute right-0 bottom-0 rounded-tl-sm bg-navy px-1 text-[11px] leading-4 font-bold text-white">
+            {count}
+          </span>
+        )}
+        <span className="sr-only">
+          {count === 0 ? "Sin foto" : `${count} de 5 fotos`}
         </span>
+      </div>
+      {/* Outside the cell, so the viewer neither takes files dropped on it nor shows the cell's title. */}
+      {viewing && (
+        <PhotoViewer
+          urls={row.photoUrls}
+          start={0}
+          onClose={() => setViewing(false)}
+        />
       )}
-      <span className="sr-only">
-        {row.photos === 0 ? "Sin foto" : `${row.photos} de 5 fotos`}
-      </span>
-    </div>
+    </>
   );
 }
 
@@ -231,9 +252,9 @@ type RowChange =
   | { codes: string[]; categoryId: string };
 
 const th = "px-3 py-3 text-small font-bold tracking-wider uppercase";
-// A click on these keeps its own meaning: the row does not open under it.
+// A click on these keeps its own meaning: the row does not open under it. The photo viewer is a dialog inside the row.
 const INTERACTIVE =
-  "a, button, input, select, textarea, label, [role='switch']";
+  "a, button, input, select, textarea, label, dialog, [role='switch']";
 
 // The products of the page. The Agotado switch applies at once and rolls back with a notice if the server says no.
 // Read only for the products Ventas 32 does not list: nothing to switch or open.

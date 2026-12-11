@@ -316,7 +316,7 @@ export function PhotoStrip({
       </ul>
       {viewing !== null && shown.length > 0 && (
         <PhotoViewer
-          images={shown}
+          urls={shown.map((image) => image.url)}
           start={viewing}
           onClose={() => setViewing(null)}
         />
