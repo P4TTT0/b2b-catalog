@@ -25,9 +25,8 @@ export type AdminProductRow = {
   forReview: boolean;
   isNew: boolean;
   onSale: boolean;
-  photos: number;
-  // The main photo, the first by position.
-  photoUrl: string | null;
+  // The photos by position: the first is the main one.
+  photoUrls: string[];
 };
 
 type ImageRecord = { id: string; path: string; position: number };
@@ -110,12 +109,6 @@ export type CatalogPage = {
   categories: { slug: string; name: string; depth: 0 | 1 }[];
 };
 
-// The URL of the main photo, or null without photos.
-function photoUrl(images: ImageRecord[]) {
-  const main = byPosition(images)[0];
-  return main ? imageUrl(main.path) : null;
-}
-
 function toRow(row: RowRecord, today: string): AdminProductRow {
   return {
     code: row.code,
@@ -130,8 +123,9 @@ function toRow(row: RowRecord, today: string): AdminProductRow {
     forReview: row.product_reviews !== null,
     isNew: row.new_until !== null && row.new_until >= today,
     onSale: row.discount_percent !== null,
-    photos: row.product_images.length,
-    photoUrl: photoUrl(row.product_images),
+    photoUrls: byPosition(row.product_images).map((image) =>
+      imageUrl(image.path),
+    ),
   };
 }
 
