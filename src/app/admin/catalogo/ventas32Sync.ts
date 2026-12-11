@@ -2,7 +2,7 @@ import { io } from "next/cache";
 
 import { createSessionClient } from "@/auth/sessionClient";
 
-import { STALE_AFTER_MS } from "@/ventas32/staleness";
+import { isStale } from "@/ventas32/staleness";
 
 import { timeAgo } from "@/ui/relativeDay";
 
@@ -43,7 +43,7 @@ export async function getVentas32Status(): Promise<Ventas32Status> {
 }
 
 // What the panel says about the sync, and whether the distributor should look at it: it never ran, the last attempt
-// failed, or the last success is over a day old (the agent probably stopped).
+// failed, or the last success is over two business days old (the agent probably stopped).
 export function describeVentas32Status({
   lastAttempt,
   lastOk,
@@ -67,8 +67,7 @@ export function describeVentas32Status({
       detail: lastAttempt.error,
     };
   }
-  const stale =
-    now.getTime() - Date.parse(lastAttempt.received_at) > STALE_AFTER_MS;
+  const stale = isStale(lastAttempt.received_at, now);
   return {
     problem: stale,
     detail: null,
