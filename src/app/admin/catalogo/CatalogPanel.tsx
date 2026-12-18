@@ -121,7 +121,6 @@ export async function CatalogPanel({
                   label="No listados"
                   count={page.counts.unlisted}
                   active={query.unlisted}
-                  className="sm:ml-auto"
                 />
               </ActionHint>
             </nav>
