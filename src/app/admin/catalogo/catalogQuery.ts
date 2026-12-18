@@ -5,6 +5,7 @@ export const FILTERS = [
   "sin-foto",
   "revisar",
   "agotados",
+  "novedades",
   "oferta",
   "sin-categoria",
 ] as const;

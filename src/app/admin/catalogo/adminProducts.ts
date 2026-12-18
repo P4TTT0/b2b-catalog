@@ -71,11 +71,13 @@ function base(
 type Base = ReturnType<typeof base>;
 
 // "Visible" is what the public site shows (is_active). Without a category a product is listed but hidden, and the
-// unlisted ones are Ventas 32's decision: each has its own view.
+// unlisted ones are Ventas 32's decision: each has its own view. A product is new through its "new until" day, in
+// Argentina's date (today).
 function narrowed(
   query: Base,
   filter: CatalogFilter | undefined,
   unlisted: boolean,
+  today: string,
 ): Base {
   if (unlisted) return query.eq("is_listed", false);
   if (filter === "sin-categoria") {
@@ -89,6 +91,8 @@ function narrowed(
       return visible.not("product_reviews", "is", null);
     case "agotados":
       return visible.eq("sold_out", true);
+    case "novedades":
+      return visible.gte("new_until", today);
     case "oferta":
       return visible.not("discount_percent", "is", null);
     default:
@@ -140,12 +144,14 @@ export async function getCatalogPage(
     createSessionClient(),
   ]);
   const ids = query.category ? scopeOf(tree, query.category)?.ids : undefined;
+  const today = argentinaToday();
 
   const from = (query.page - 1) * CATALOG_PAGE_SIZE;
   let list = narrowed(
     base(client, ids, query.q, rowColumns, false),
     query.filter,
     query.unlisted,
+    today,
   );
   if (query.q) list = list.order("match_rank");
   const listing = list
@@ -155,7 +161,12 @@ export async function getCatalogPage(
     .overrideTypes<RowRecord[], { merge: false }>();
 
   const count = (filter: CatalogFilter | undefined, unlisted = false) =>
-    narrowed(base(client, ids, query.q, countColumns, true), filter, unlisted);
+    narrowed(
+      base(client, ids, query.q, countColumns, true),
+      filter,
+      unlisted,
+      today,
+    );
   const [page, visible, unlisted, ...byFilter] = await Promise.all([
     listing,
     count(undefined),
@@ -175,7 +186,6 @@ export async function getCatalogPage(
       FILTERS.map((filter, index) => [filter, byFilter[index].count ?? 0]),
     ),
   } as CatalogCounts;
-  const today = argentinaToday();
   return {
     rows: page.error ? [] : page.data.map((row) => toRow(row, today)),
     total: query.unlisted ? counts.unlisted : counts[query.filter ?? "visible"],

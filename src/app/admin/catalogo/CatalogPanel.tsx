@@ -38,6 +38,7 @@ const pills: {
   { filter: "sin-foto", label: "Sin foto", count: "sin-foto" },
   { filter: "revisar", label: "Para revisar", count: "revisar" },
   { filter: "agotados", label: "Agotados", count: "agotados" },
+  { filter: "novedades", label: "Novedades", count: "novedades" },
   { filter: "oferta", label: "En oferta", count: "oferta" },
   { filter: "sin-categoria", label: "Sin categoría", count: "sin-categoria" },
 ];
