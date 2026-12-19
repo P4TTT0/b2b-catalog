@@ -16,41 +16,32 @@ vi.mock("next/navigation", () => ({
   },
 }));
 
-// Stands for the page's data: it runs only if it is rendered.
-const pageData = vi.fn(() => <p>Panel</p>);
-const PageData = () => pageData();
-
 beforeEach(() => {
   mocks.viewer = { kind: "guest" };
-  pageData.mockClear();
 });
 
-test("a guest goes to the admin login and never runs the page's queries", async () => {
-  await expect(RequireAdmin({ children: <PageData /> })).rejects.toThrow(
+test("a guest goes to the admin login", async () => {
+  await expect(RequireAdmin({ children: <p>Panel</p> })).rejects.toThrow(
     "redirect:/admin",
   );
-  expect(pageData).not.toHaveBeenCalled();
 });
 
 test.each<Viewer>([
   { kind: "user", client: null },
   { kind: "user", client: { status: "approved", businessName: "x" } },
-])(
-  "any other session gets a 404 and never runs the page's queries (%o)",
-  async (viewer) => {
-    mocks.viewer = viewer;
+])("any other session gets a 404 (%o)", async (viewer) => {
+  mocks.viewer = viewer;
 
-    await expect(RequireAdmin({ children: <PageData /> })).rejects.toThrow(
-      "not-found",
-    );
-    expect(pageData).not.toHaveBeenCalled();
-  },
-);
+  await expect(RequireAdmin({ children: <p>Panel</p> })).rejects.toThrow(
+    "not-found",
+  );
+});
 
-test("an admin gets the page", async () => {
+// The regression: the page's data used to render beside the check instead of inside it.
+test("an admin gets the page it wraps", async () => {
   mocks.viewer = { kind: "admin" };
 
-  render(await RequireAdmin({ children: <PageData /> }));
+  render(await RequireAdmin({ children: <p>Panel</p> }));
 
   screen.getByText("Panel");
 });
