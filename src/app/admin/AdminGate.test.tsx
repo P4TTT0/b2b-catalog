@@ -42,7 +42,10 @@ test("an admin sees the page, not the login", async () => {
 
 test.each<Viewer>([
   { kind: "user", client: null },
-  { kind: "user", client: { status: "approved", businessName: "x" } },
+  {
+    kind: "user",
+    client: { status: "approved", businessName: "x", minimumRequired: false },
+  },
 ])("any other session gets a 404 (%o)", async (viewer) => {
   mocks.viewer = viewer;
 

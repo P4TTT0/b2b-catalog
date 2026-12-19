@@ -59,7 +59,10 @@ beforeEach(() => {
 
 const notAdmins: Viewer[] = [
   { kind: "guest" },
-  { kind: "user", client: { status: "approved", businessName: "x" } },
+  {
+    kind: "user",
+    client: { status: "approved", businessName: "x", minimumRequired: false },
+  },
 ];
 
 test("setSoldOut marks the product through one call and refreshes the catalog", async () => {

@@ -20,7 +20,7 @@ vi.mock("@supabase/supabase-js", () => ({ createClient: () => mocks.anon }));
 
 const user = (status: "pending" | "approved" | "blocked"): Viewer => ({
   kind: "user",
-  client: { status, businessName: "x" },
+  client: { status, businessName: "x", minimumRequired: false },
 });
 
 beforeEach(() => {

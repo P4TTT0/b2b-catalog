@@ -11,7 +11,7 @@ import { minimumProgress, missingForMinimum, type CartTotals } from "./totals";
 // The order's totals. Below lg it sticks to the bottom of the screen while the lines are on view, so the total and the
 // way to the minimum order are in sight, and it lets go at the end of the order, uncovering the site footer; the
 // breakdown opens on tap. From lg it is a panel beside the lines, always open and without a toggle.
-// Sending waits for the minimum and for no sold-out lines, which each line already flags.
+// Sending waits for the minimum (a minOrderNet of 0 means this client has none, and no progress shows) and for no sold-out lines, which each line already flags.
 export function OrderSummary({
   totals,
   minOrderNet,
@@ -52,33 +52,37 @@ export function OrderSummary({
         alwaysOpenFromLg
       />
 
-      <div
-        role="progressbar"
-        aria-label="Avance hacia el pedido mínimo"
-        aria-valuemin={0}
-        aria-valuemax={minOrderNet}
-        aria-valuenow={Math.min(totals.net, minOrderNet)}
-        className="mt-3 h-2 overflow-hidden rounded-full bg-divider"
-      >
-        <div
-          className={`h-full rounded-full transition-[width] duration-300 motion-reduce:transition-none ${reached ? "bg-sale" : "bg-warning"}`}
-          style={{
-            width: `${minimumProgress(totals.net, minOrderNet)}%`,
-          }}
-        />
-      </div>
-      <p
-        className={`mt-2 text-small ${reached ? "font-bold text-success" : "text-ink"}`}
-      >
-        {reached ? (
-          "Llegaste al pedido mínimo."
-        ) : (
-          <>
-            Te faltan <strong>{formatPrice(missing)}</strong> + IVA para el
-            mínimo.
-          </>
-        )}
-      </p>
+      {minOrderNet > 0 && (
+        <>
+          <div
+            role="progressbar"
+            aria-label="Avance hacia el pedido mínimo"
+            aria-valuemin={0}
+            aria-valuemax={minOrderNet}
+            aria-valuenow={Math.min(totals.net, minOrderNet)}
+            className="mt-3 h-2 overflow-hidden rounded-full bg-divider"
+          >
+            <div
+              className={`h-full rounded-full transition-[width] duration-300 motion-reduce:transition-none ${reached ? "bg-sale" : "bg-warning"}`}
+              style={{
+                width: `${minimumProgress(totals.net, minOrderNet)}%`,
+              }}
+            />
+          </div>
+          <p
+            className={`mt-2 text-small ${reached ? "font-bold text-success" : "text-ink"}`}
+          >
+            {reached ? (
+              "Llegaste al pedido mínimo."
+            ) : (
+              <>
+                Te faltan <strong>{formatPrice(missing)}</strong> + IVA para el
+                mínimo.
+              </>
+            )}
+          </p>
+        </>
+      )}
       {hasSoldOut && (
         <p className="mt-1 text-small font-bold text-error">
           Quitá los productos agotados para enviar tu pedido.

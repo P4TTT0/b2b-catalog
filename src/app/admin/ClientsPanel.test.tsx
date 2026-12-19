@@ -18,12 +18,14 @@ const mocks = vi.hoisted(() => ({
   approveClient: vi.fn(),
   blockClient: vi.fn(),
   unblockClient: vi.fn(),
+  setMinimumRequired: vi.fn(),
 }));
 vi.mock("./adminClients", () => ({ getClientsPanel: mocks.getClientsPanel }));
 vi.mock("./actions", () => ({
   approveClient: mocks.approveClient,
   blockClient: mocks.blockClient,
   unblockClient: mocks.unblockClient,
+  setMinimumRequired: mocks.setMinimumRequired,
 }));
 
 const pendingClient = (n: number): AdminClient => ({
@@ -40,8 +42,18 @@ function panel(overrides = {}) {
     pendingTotal: 2,
     counts: { approved: 4, blocked: 1 },
     listed: [
-      { id: "a1", storeName: "Librería Sol", city: "La Plata" },
-      { id: "a2", storeName: "Papelera Luna", city: "Córdoba" },
+      {
+        id: "a1",
+        storeName: "Librería Sol",
+        city: "La Plata",
+        minimumRequired: true,
+      },
+      {
+        id: "a2",
+        storeName: "Papelera Luna",
+        city: "Córdoba",
+        minimumRequired: false,
+      },
     ],
     ...overrides,
   };
@@ -136,7 +148,16 @@ test("the list shows approved clients by default, each with a Bloquear action an
 
 test("?estado=bloqueados lists blocked clients, each with a Desbloquear action", async () => {
   mocks.getClientsPanel.mockResolvedValue(
-    panel({ listed: [{ id: "b1", storeName: "Kiosco Norte", city: "Salta" }] }),
+    panel({
+      listed: [
+        {
+          id: "b1",
+          storeName: "Kiosco Norte",
+          city: "Salta",
+          minimumRequired: false,
+        },
+      ],
+    }),
   );
   await renderPanel({ estado: "bloqueados" });
 
@@ -189,6 +210,46 @@ test("blocking a card and unblocking a row call their own actions", async () => 
   );
   fireEvent.click(screen.getByRole("button", { name: "Desbloquear" }));
   expect(mocks.unblockClient).toHaveBeenCalledWith("b1");
+});
+
+test("each client row has a switch for the minimum order, showing its state", async () => {
+  await renderPanel();
+
+  const sol = screen.getByRole("switch", {
+    name: "Monto mínimo requerido para Librería Sol",
+  });
+  const luna = screen.getByRole("switch", {
+    name: "Monto mínimo requerido para Papelera Luna",
+  });
+  expect(sol.getAttribute("aria-checked")).toBe("true");
+  expect(luna.getAttribute("aria-checked")).toBe("false");
+});
+
+test("flipping the switch saves it, and goes back if the save fails", async () => {
+  mocks.setMinimumRequired.mockResolvedValue({ ok: false, message: "no" });
+  await renderPanel();
+  const luna = screen.getByRole("switch", {
+    name: "Monto mínimo requerido para Papelera Luna",
+  });
+
+  fireEvent.click(luna);
+
+  expect(mocks.setMinimumRequired).toHaveBeenCalledWith("a2", true);
+  expect(luna.getAttribute("aria-checked")).toBe("true");
+  await waitFor(() => expect(luna.getAttribute("aria-checked")).toBe("false"));
+});
+
+test("a saved switch stays on", async () => {
+  mocks.setMinimumRequired.mockResolvedValue({ ok: true, message: "ok" });
+  await renderPanel();
+  const luna = screen.getByRole("switch", {
+    name: "Monto mínimo requerido para Papelera Luna",
+  });
+
+  fireEvent.click(luna);
+
+  await waitFor(() => expect(mocks.setMinimumRequired).toHaveBeenCalled());
+  expect(luna.getAttribute("aria-checked")).toBe("true");
 });
 
 const BLOCK_HINT =

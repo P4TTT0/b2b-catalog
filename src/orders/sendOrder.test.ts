@@ -85,7 +85,11 @@ beforeEach(() => {
   vi.stubEnv("SITE_URL", "https://lionel.example");
   mocks.viewer = {
     kind: "user",
-    client: { status: "approved", businessName: "Sol S.R.L." },
+    client: {
+      status: "approved",
+      businessName: "Sol S.R.L.",
+      minimumRequired: false,
+    },
   };
   mocks.lines = [line()];
   mocks.rpc.mockResolvedValue({ data: ORDER_ID, error: null });
@@ -127,10 +131,18 @@ test("the distributor's email carries the order note as a PDF; the client's copy
   expect(client.attachments).toBeUndefined();
 });
 
-test("the minimum is the one the admin set, the same the cart page shows", async () => {
-  mocks.lines = [line({ unitPrice: MIN_ORDER_NET })];
+test("an order send_order refuses for being below the minimum is not emailed", async () => {
+  mocks.rpc.mockResolvedValue({
+    data: null,
+    error: { code: "V3202", message: "Below the minimum order" },
+  });
 
-  expect((await sendOrder()).ok).toBe(true);
+  expect(await sendOrder()).toEqual({
+    ok: false,
+    message: "Tu pedido todavía no llega al mínimo.",
+  });
+  expect(mocks.sendEmail).not.toHaveBeenCalled();
+  expect(console.error).not.toHaveBeenCalled();
 });
 
 test("the order note shows the contact email and phone of the site settings", async () => {
@@ -172,7 +184,6 @@ test("a failed copy to the client still counts as sent, and the page does not me
 });
 
 test.each([
-  ["below the minimum", [line({ unitPrice: MIN_ORDER_NET - 1 })]],
   ["with a sold-out line", [line(), line({ id: "line-2", soldOut: true })]],
   ["empty", []],
 ])("a cart %s is not sent", async (_, lines) => {
@@ -244,7 +255,11 @@ test("an unknown database error is logged and reported as a failed send", async 
 test("only an approved client sends", async () => {
   mocks.viewer = {
     kind: "user",
-    client: { status: "pending", businessName: "Sol S.R.L." },
+    client: {
+      status: "pending",
+      businessName: "Sol S.R.L.",
+      minimumRequired: false,
+    },
   };
 
   expect((await sendOrder()).ok).toBe(false);

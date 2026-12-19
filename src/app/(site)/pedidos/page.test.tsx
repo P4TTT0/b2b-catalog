@@ -25,7 +25,11 @@ vi.mock("@/orders/sentOrders", () => ({
 
 const client: Viewer = {
   kind: "user",
-  client: { status: "approved", businessName: "Librería San Martín" },
+  client: {
+    status: "approved",
+    businessName: "Librería San Martín",
+    minimumRequired: false,
+  },
 };
 
 beforeEach(() => {

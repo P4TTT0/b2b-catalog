@@ -10,7 +10,6 @@ import { getSiteSettings } from "@/settings/siteSettings";
 
 import { getCart } from "./cart";
 import { getOrder, noteFileName, type Order, type SendOutcome } from "./order";
-import { cartTotals, missingForMinimum } from "./totals";
 
 export type CartActionResult = { ok: boolean; message?: string };
 
@@ -114,6 +113,7 @@ function sendFailure(error: unknown): CartActionResult {
   const { code, status } = error as { code?: string; status?: number };
   if (code === "23514") return { ok: false, message: HAS_SOLD_OUT };
   if (code === "P0002") return { ok: false, message: EMPTY };
+  if (code === "V3202") return { ok: false, message: BELOW_MINIMUM };
   console.error("Could not send the order", { code, status });
   return { ok: false, message: SEND_FAILED };
 }
@@ -199,8 +199,7 @@ async function emailOrder(
   return copied.status === "fulfilled" ? "ok" : "sin-copia";
 }
 
-// The minimum is checked here, against the cart the client sees: send_order trusts its caller on it. A client calling
-// send_order directly skips the minimum, but also the email, so the distributor never gets that order.
+// send_order enforces the minimum order, for the clients the admin requires it from; its refusal reads as BELOW_MINIMUM.
 // href is the sent order's page, where the client goes next.
 export async function sendOrder(): Promise<
   CartActionResult & { href?: string }
@@ -225,10 +224,6 @@ export async function sendOrder(): Promise<
     if (lines.length === 0) return { ok: false, message: EMPTY };
     if (lines.some((line) => line.soldOut)) {
       return { ok: false, message: HAS_SOLD_OUT };
-    }
-    // The same minimum the cart page shows, so the client never sees "reached" and gets refused.
-    if (missingForMinimum(cartTotals(lines).net, settings.minOrderNet) > 0) {
-      return { ok: false, message: BELOW_MINIMUM };
     }
     const supabase = await createSessionClient();
     const { data, error } = await supabase.rpc("send_order");

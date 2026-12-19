@@ -38,7 +38,7 @@ B2B wholesale librería catalog (school and office supplies) for Distribuidora L
 | Rule | Detail |
 |------|--------|
 | Price display | Price without IVA, large, with no IVA mark. IVA 21% appears only in the totals (product page and cart): "Total con IVA", expandable to the net subtotal and the IVA. |
-| Minimum order | About $130.000 plus IVA, compared with the order's net total. The admin edits it in the site settings. It applies to every order. |
+| Minimum order | About $130.000 plus IVA, compared with the order's net total. The admin edits it in the site settings. It applies only to the clients the admin marks as "Monto mínimo requerido"; it is off by default, for new and existing clients. The rest send orders of any amount. |
 | Quantities | Per-product minimum quantity and step; the minimum is a multiple of the step (for example, min 20, steps of 20; min 40, steps of 20). |
 | Variants | By model or color. |
 | Availability | Manual "Agotado" badge. Products can be active or inactive (seasonal). |
