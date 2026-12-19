@@ -8,7 +8,6 @@ import {
   listingHref,
   NEWS_HREF,
   OFFERS_HREF,
-  NO_FILTERS,
   sortFrom,
   sortOptions,
 } from "./listingQuery";
@@ -116,8 +115,8 @@ describe("active filters", () => {
   const off = { slug: undefined, offers: false, news: false };
 
   it("counts the category and each switch, and nothing else", () => {
-    expect(activeFilterCount(NO_FILTERS)).toBe(0);
-    expect(hasFilters(NO_FILTERS)).toBe(false);
+    expect(activeFilterCount(off)).toBe(0);
+    expect(hasFilters(off)).toBe(false);
     expect(
       activeFilterCount({ slug: "escolar", offers: true, news: true }),
     ).toBe(3);

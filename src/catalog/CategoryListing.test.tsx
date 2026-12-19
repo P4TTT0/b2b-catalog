@@ -19,6 +19,23 @@ const router = vi.hoisted(() => ({ push: vi.fn() }));
 
 vi.mock("next/navigation", () => ({ useRouter: () => router }));
 vi.mock("./actions", () => ({ countListing: vi.fn() }));
+// The listing is a server component and ListingLink a client one, so its changes reach it serialized, which loses a
+// key whose value is undefined. JSON drops it the same way.
+vi.mock("./ListingNavigation", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("./ListingNavigation")>();
+  return {
+    ...actual,
+    ListingLink: ({
+      changes,
+      ...props
+    }: ComponentProps<typeof actual.ListingLink>) => (
+      <actual.ListingLink
+        changes={JSON.parse(JSON.stringify(changes))}
+        {...props}
+      />
+    ),
+  };
+});
 
 beforeEach(() => router.push.mockReset());
 

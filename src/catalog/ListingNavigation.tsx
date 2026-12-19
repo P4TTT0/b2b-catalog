@@ -12,14 +12,19 @@ import {
   type ReactNode,
 } from "react";
 
-import { listingHref, type ListingQuery } from "./listingQuery";
+import {
+  applyChanges,
+  listingHref,
+  type ListingChanges,
+  type ListingQuery,
+} from "./listingQuery";
 import type { PageLinkProps } from "./Pagination";
 
 type Navigation = {
   // What the listing is going to show: the change is in it before the server answers.
   query: ListingQuery;
   pending: boolean;
-  go: (changes: Partial<ListingQuery>) => void;
+  go: (changes: ListingChanges) => void;
 };
 
 const NavigationContext = createContext<Navigation | null>(null);
@@ -31,11 +36,8 @@ export function useListingNavigation() {
 }
 
 // Any change goes back to the first page, unless it is the page itself.
-const changed = (query: ListingQuery, changes: Partial<ListingQuery>) => ({
-  ...query,
-  page: 1,
-  ...changes,
-});
+const changed = (query: ListingQuery, changes: ListingChanges) =>
+  applyChanges({ ...query, page: 1 }, changes);
 
 // Owns every change of the listing (category, switches, order, page). It runs as a transition, so the results on
 // screen stay until the new ones arrive instead of giving way to the loading skeleton, and `query` already shows the
@@ -52,7 +54,7 @@ export function ListingNavigation({
   const [pending, startTransition] = useTransition();
   const [query, setQuery] = useOptimistic(served);
 
-  const go = (changes: Partial<ListingQuery>) => {
+  const go = (changes: ListingChanges) => {
     const next = changed(query, changes);
     startTransition(() => {
       setQuery(next);
@@ -73,7 +75,7 @@ export function ListingNavigation({
 export function ListingLink({
   changes,
   ...props
-}: { changes: Partial<ListingQuery> } & Omit<
+}: { changes: ListingChanges } & Omit<
   ComponentProps<typeof Link>,
   "href" | "onClick" | "target"
 >) {
