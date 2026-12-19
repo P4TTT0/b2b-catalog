@@ -181,12 +181,13 @@ export function DataTable<Row extends RowData>({
   };
 
   return (
-    // A scrollable region must be focusable, or the keyboard cannot scroll it.
+    // A scrollable region must be focusable, or the keyboard cannot scroll it. isolate keeps the sticky header's and
+    // the resizers' z-index inside the table, under the admin rail and drawers.
     <div
       role="region"
       aria-label={label}
       tabIndex={0}
-      className={`overflow-auto focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-celeste ${className}`}
+      className={`isolate overflow-auto focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-celeste ${className}`}
     >
       <table
         className="w-full table-fixed border-separate border-spacing-0 tabular-nums"
