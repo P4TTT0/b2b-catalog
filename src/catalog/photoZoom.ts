@@ -20,10 +20,7 @@ export function clampScale(scale: number, max = MAX_SCALE) {
 
 // The largest zoom a photo holds when it fits the frame (object-contain): up to its own pixels, and 2x at most.
 export function maxScale(photo: Size, frame: Size) {
-  const fit = Math.min(
-    frame.width / photo.width,
-    frame.height / photo.height,
-  );
+  const fit = Math.min(frame.width / photo.width, frame.height / photo.height);
   return clampScale(1 / fit);
 }
 
