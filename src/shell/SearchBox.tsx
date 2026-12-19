@@ -2,8 +2,9 @@
 
 import { ArrowRight, History, Search, X } from "lucide-react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import {
+  Suspense,
   useEffect,
   useId,
   useRef,
@@ -40,6 +41,7 @@ type Option = { id: string; href: string; search?: string };
 // The header's search. Focusing it opens a dropdown panel: the recent searches and a few products before typing;
 // matching products and all the results while typing. A combobox: the focus stays in
 // the field and the arrows move through the options.
+// The field shows the search in the URL (?q=).
 export function SearchBox() {
   const router = useRouter();
   const id = useId();
@@ -49,6 +51,10 @@ export function SearchBox() {
   const returning = useRef(false);
   const [open, setOpen] = useState(false);
   const [value, setValue] = useState("");
+  const [urlSearch, setUrlSearch] = useState<string>();
+  const [served, setServed] = useState<string>();
+  // The search this field just sent, until the URL changes.
+  const [asked, setAsked] = useState<string>();
   const [active, setActive] = useState(-1);
   // Where the header ends, measured on opening: the phone panel starts there.
   const [top, setTop] = useState(0);
@@ -61,6 +67,17 @@ export function SearchBox() {
   const { recent, add, remove, clear } = useRecentSearches();
 
   const search = searchFrom(value);
+
+  // The header outlives the page, so the URL can change under the field: a search chip removed, a link, the back
+  // button. The field follows it, except when the URL reaches the search the field sent: what was typed while it
+  // loaded stays.
+  if (served !== urlSearch) {
+    setServed(urlSearch);
+    setAsked(undefined);
+    const arrived = asked !== undefined && urlSearch === asked;
+    if (!arrived && search !== urlSearch) setValue(urlSearch ?? "");
+  }
+
   const products =
     search && suggestions?.search === search ? suggestions.products : undefined;
 
@@ -153,7 +170,11 @@ export function SearchBox() {
   // A chosen option remembers what was searched and closes the panel; a link click then navigates on its own. The
   // header stays on the next page, so the field lets go of the focus: focusing it again opens the panel.
   function choose(option: Option) {
-    if (option.search) add(option.search);
+    if (option.search) {
+      add(option.search);
+      setValue(option.search);
+      setAsked(option.search);
+    }
     close();
     input.current?.blur();
   }
@@ -204,6 +225,9 @@ export function SearchBox() {
       // From lg it never gets narrower than its placeholder: the account name gives way first.
       className="relative flex min-w-0 flex-1 lg:min-w-64"
     >
+      <Suspense fallback={null}>
+        <UrlSearch onRead={setUrlSearch} />
+      </Suspense>
       <form
         action="/categorias"
         role="search"
@@ -477,6 +501,18 @@ export function SearchBox() {
       </div>
     </div>
   );
+}
+
+// The URL is runtime data, read in its own boundary: the field stays in the prerendered shell and is never replaced
+// once it resolves, so nothing typed meanwhile is lost. Renders nothing; it hands the search (?q=) to the field.
+function UrlSearch({
+  onRead,
+}: {
+  onRead: (search: string | undefined) => void;
+}) {
+  const search = searchFrom(useSearchParams().get("q"));
+  useEffect(() => onRead(search), [search, onRead]);
+  return null;
 }
 
 function Section({

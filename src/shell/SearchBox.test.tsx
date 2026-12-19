@@ -7,8 +7,12 @@ import type { Product } from "@/catalog/product";
 import { SearchBox } from "./SearchBox";
 
 const router = vi.hoisted(() => ({ push: vi.fn() }));
+const url = vi.hoisted(() => ({ params: new URLSearchParams() }));
 
-vi.mock("next/navigation", () => ({ useRouter: () => router }));
+vi.mock("next/navigation", () => ({
+  useRouter: () => router,
+  useSearchParams: () => url.params,
+}));
 vi.mock("@/catalog/actions", () => ({
   suggestProducts: vi.fn(),
   featuredProducts: vi.fn(),
@@ -31,6 +35,7 @@ const product = (code: string, price?: number): Product => ({
 
 beforeEach(() => {
   localStorage.clear();
+  url.params = new URLSearchParams();
   router.push.mockReset();
   vi.mocked(suggestProducts)
     .mockReset()
@@ -301,4 +306,39 @@ test("the bones give way to the message when the suggestions fail", async () => 
 
   await screen.findByText("No pudimos cargar las sugerencias. Probá de nuevo.");
   expect(skeletonRows()).toHaveLength(0);
+});
+
+test("the field shows the search in the URL and follows it when the URL changes", () => {
+  url.params = new URLSearchParams("q=  cartuchera ");
+  const { rerender } = render(<SearchBox />);
+  expect(field()).toHaveProperty("value", "cartuchera");
+
+  // The search chip removed: the header stays, the URL loses its search.
+  url.params = new URLSearchParams();
+  rerender(<SearchBox />);
+  expect(field()).toHaveProperty("value", "");
+
+  url.params = new URLSearchParams("q=goma");
+  rerender(<SearchBox />);
+  expect(field()).toHaveProperty("value", "goma");
+});
+
+test("what was typed while a submitted search loads stays when the URL catches up", () => {
+  const { rerender } = render(<SearchBox />);
+  fireEvent.change(field(), { target: { value: "lápiz  " } });
+  fireEvent.submit(field());
+  expect(router.push).toHaveBeenCalledWith("/categorias?q=l%C3%A1piz");
+  fireEvent.change(field(), { target: { value: "lápiz rojo" } });
+
+  url.params = new URLSearchParams("q=lápiz");
+  rerender(<SearchBox />);
+  expect(field()).toHaveProperty("value", "lápiz rojo");
+});
+
+test("a recent search fills the field", async () => {
+  localStorage.setItem("recent-searches", JSON.stringify(["cinta"]));
+  await open();
+
+  fireEvent.click(recentList().getByRole("option", { name: "cinta" }));
+  expect(field()).toHaveProperty("value", "cinta");
 });
