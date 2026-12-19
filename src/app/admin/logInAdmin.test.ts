@@ -25,7 +25,7 @@ vi.mock("next/navigation", () => ({
 const submit = (fields: Record<string, string> = {}) => {
   const form = new FormData();
   const values = {
-    email: "jose@example.com",
+    email: "admin@example.com",
     password: "secret",
     captchaToken: "tok",
     ...fields,
@@ -97,7 +97,7 @@ test.each<Record<string, string>>([{ email: "" }, { password: "" }])(
 test("a failed admin check signs out and logs only code and status", async () => {
   supabase.rpc.mockResolvedValue({
     data: null,
-    error: { code: "x", status: 500, message: "jose@example.com" },
+    error: { code: "x", status: 500, message: "admin@example.com" },
   });
 
   const state = await submit();
@@ -114,7 +114,7 @@ test("a failed admin check signs out and logs only code and status", async () =>
 test("the captcha token travels with the sign-in, and a rejected one asks to reload", async () => {
   await expect(submit({ captchaToken: "tok-1" })).rejects.toThrow("redirect:");
   expect(supabase.signInWithPassword).toHaveBeenCalledWith({
-    email: "jose@example.com",
+    email: "admin@example.com",
     password: "secret",
     options: { captchaToken: "tok-1" },
   });

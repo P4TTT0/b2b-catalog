@@ -1,6 +1,6 @@
 # Database
 
-Postgres, Auth and Storage run locally on Docker through the Supabase CLI. Migrations in `supabase/migrations/` are the source of truth. The cloud project arrives at go-live (phase 6).
+Postgres, Auth and Storage run locally on Docker through the Supabase CLI. Migrations in `supabase/migrations/` are the source of truth. The production project runs on Supabase Pro; every merge to `main` deploys against it (see [AGENTS.md](../AGENTS.md#status)).
 
 ## Commands
 
@@ -10,7 +10,7 @@ Postgres, Auth and Storage run locally on Docker through the Supabase CLI. Migra
 | `pnpm db:stop` | Stops the stack. Data is kept. |
 | `pnpm db:status` | Shows URLs and keys. |
 | `pnpm db:reset` | Rebuilds the database from the migrations plus `supabase/seed.sql`. It wipes all local data, including users you created by hand. |
-| `pnpm supabase migration up` | Applies new migrations without wiping data. |
+| `pnpm supabase migration up --local` | Applies only the new migrations to the local database, without wiping data. Use it instead of `pnpm db:reset` when you have local data to keep. |
 | `pnpm db:test` | Runs the pgTAP tests in `supabase/tests/database/`. The stack must be running. |
 | `pnpm db:migration <name>` | Creates an empty, timestamped migration. |
 
@@ -44,14 +44,14 @@ The password is public, so never seed a deployed project with them; if one was s
 4. Every new table enables RLS (row level security, which restricts which rows each user can read) in the same migration. Without a policy, RLS denies everything, and prices are private. A test fails if a table in `public` has RLS disabled, or if a view or materialized view in `public` bypasses it (views need `security_invoker = true`).
    `anon` and `authenticated` keep only the table privileges the app uses: default privileges and a migration revoke `TRUNCATE`, `REFERENCES` and `TRIGGER`, which RLS does not cover, and a test fails if a table grants them. As defense in depth beyond RLS, `anon` holds no `INSERT`, `UPDATE` or `DELETE` on any table (new tables included), `admins` and `audit_log` grant nothing to either role, `authenticated` only reads `clients`, `orders` and `order_items` (functions write them), and only selects and updates `site_settings`. A write the role lacks fails with `42501` instead of being filtered to nothing by RLS.
 5. If `main` got a newer migration while your branch was open, give yours a new timestamp so it runs last: `git mv supabase/migrations/<old>_<name>.sql supabase/migrations/<YYYYMMDDHHMMSS>_<name>.sql` with the current UTC time, then `pnpm db:reset`. This rename is the only manual change allowed by rule 2. A cloud push rejects migrations older than the latest one applied.
-6. A PR that adds a migration must be tested locally: `pnpm db:reset` passes and the app runs against it.
+6. A PR that adds a migration must be tested locally: `pnpm db:reset` passes and the app runs against it. The migration is applied to production (`pnpm supabase db push --linked`) before the PR merges, and the PR says so at the top.
 7. `seed.sql` holds dev data only.
 8. A schema change ships in the same PR as the code that uses it.
 9. A change to RLS, a policy, a trigger or a constraint ships with its pgTAP test in the same PR.
 
 ## Resilience rules
 
-Mandatory from the first production deploy (phase 6). Before that there is no deployed code or real data, so a migration can change the schema directly.
+Mandatory: production runs real code and data, and every merge to `main` deploys.
 
 - Every migration is backward compatible with the code that is already deployed.
 - A rename or type change uses expand/contract: add the new column, write to both and backfill, read the new one, drop the old one in a later deploy.
@@ -63,7 +63,7 @@ Realistic guarantee: errors are caught before production, and they never break t
 
 ## Tests
 
-[pgTAP](https://pgtap.org/) tests live in `supabase/tests/database/`, one `*.test.sql` file per area (RLS, catalog access, catalog admin, catalog rules, product visibility, product display name, sold out, discount percent, site settings, product relevance, product search, search match rank, price to pay, cart items, `send_order`, clients and orders access, clients and orders rules, `register_client`, `set_client_status`, `get_client_email`, `can_recover_password`, Ventas 32 sync, audit, table privileges). The tests are the source of truth for what is covered. Run them with `pnpm db:test` while the stack is running; CI runs them on every PR.
+[pgTAP](https://pgtap.org/) tests live in `supabase/tests/database/`, one `*.test.sql` file per area (RLS, catalog access, catalog admin, catalog rules, product visibility, product display name, sold out, discount percent, site settings, product relevance, product search, search match rank, price to pay, cart items, `send_order`, clients and orders access, clients and orders rules, `register_client`, `set_client_status`, `get_client_email`, `can_recover_password`, Ventas 32 sync, audit, table privileges). The tests are the source of truth for what is covered. Run them with `pnpm db:test` while the stack is running; CI runs them on every PR, on a clean database. Local data that did not come from the seed makes the tests that depend on it fail: run `pnpm db:reset` first.
 
 - Each file runs inside `begin; ... rollback;`, so it leaves no data behind and runs against the seed. A test counts and compares only the rows it creates, and uses ids, emails and `tax_id`s that the seed does not.
 - To act as a role, switch to it and set the JWT claims that `auth.uid()` reads:
@@ -255,7 +255,7 @@ erDiagram
 | Table | What it is | Rules |
 |-------|------------|-------|
 | `clients` | A registered business, with the same `id` as its user. | Every field is required and not blank. `business_name` is the legal name (razón social) and `store_name` the trade name. `postal_code` is the old 4-digit code or the 8-character CPA, uppercase; the distributor uses it to know the zone. `tax_id` holds the 11 digits of the CUIT, whose check digit the form validates, and is unique: one account per business, so a blocked client cannot register again with another email. `status` starts as `pending`; only `approved` clients see prices. `approved_at` is null until the client first becomes `approved` (including unblocking one that was never approved) and never changes afterwards. A client with orders cannot be deleted, not even through its auth user, so it is blocked instead; a client without orders can be deleted. |
-| `admins` | Users who run the site. | Readable by no one through the API; policies ask `is_admin()`. José is added by hand in each environment, because his user id differs in each database. |
+| `admins` | Users who run the site. | Readable by no one through the API; policies ask `is_admin()`. The admin is added by hand in each environment, because their user id differs in each database. |
 | `cart_items` | One line of a client's cart. | One line per client, product and variant (`unique nulls not distinct`). No price: the cart shows the current one, the sale price if there is one. The trigger `check_cart_item` runs on every insert and update: the product is active (an inactive one raises `P0002`), a product with variants takes one of its own and one without takes none, and `quantity` is `min_quantity` plus whole `step`s (`23514`). A sold-out product or variant cannot be added, but a line already in the cart can still change. Deleting the client, product or variant deletes the line. A line whose product was deactivated is left out of the cart page and the header badge (RLS hides the product) until it comes back. |
 | `orders` | An order a client sent. | `id` is a random uuid, never a sequence: a client must not infer how many orders the distributor gets. No status and no stored totals; the distributor handles orders outside the system. A client with orders cannot be deleted. |
 | `order_items` | One line of an order. | Keeps a copy of the code, name, variant and `unit_price` at the time of the order; the email, the page and the order note use the copy, never the current product. `quantity` and `unit_price` are greater than 0; `unit_price` is without IVA and is the sale price if the product was on sale. Deleting a product or variant leaves the line with a null reference. |
@@ -280,7 +280,7 @@ Access:
 
 ### Site settings
 
-The contact details and the minimum order, editable by the admin. `site_settings` has exactly one row: `id` is a boolean that can only be `true` and is the primary key, so a second row cannot exist. The migration creates the row; nobody inserts or deletes it. Its email and phone are placeholders (`pedidos@example.com`, `11 5555 0000`) so the repository holds no personal contact details: the admin sets the real ones in `/admin/configuracion` before launch, since the site shows it as the contact address, orders use it and the Ventas 32 stale alert is sent to it.
+The contact details and the minimum order, editable by the admin. `site_settings` has exactly one row: `id` is a boolean that can only be `true` and is the primary key, so a second row cannot exist. The migration creates the row; nobody inserts or deletes it. Its email and phone are placeholders (`pedidos@example.com`, `11 5555 0000`) so the repository holds no personal contact details: the admin sets the real ones in `/admin/configuracion`, since the site shows it as the contact address, orders use it and the Ventas 32 stale alert is sent to it.
 
 | Column | Rules |
 |--------|-------|
@@ -316,12 +316,12 @@ Why:
 
 Setup:
 
-- `SUPABASE_SECRET_KEY` is a server-only secret (never `NEXT_PUBLIC_`). Locally `pnpm db:status` prints it and the example env file has the local value. Each hosted project needs it set in its host (Vercel at go-live; the Netlify demo), next to `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`.
-- `content_path` only works locally. On each hosted Supabase project (demo and go-live), paste the subject and the HTML of the template in the dashboard (Authentication > Email Templates > Confirm sign up). Do not use `supabase config push`: it can overwrite the hosted auth config (for example `site_url`).
+- `SUPABASE_SECRET_KEY` is a server-only secret (never `NEXT_PUBLIC_`). Locally `pnpm db:status` prints it and the example env file has the local value. Each hosted project needs it set in its host (Vercel; the Netlify demo), next to `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`.
+- `content_path` only works locally. On each hosted Supabase project (demo and production), paste the subject and the HTML of the template in the dashboard (Authentication > Email Templates > Confirm sign up). Do not use `supabase config push`: it can overwrite the hosted auth config (for example `site_url`).
 - Set Site URL and Redirect URLs on each hosted project before the first sign-up. The link in the email is built from the Site URL.
 - Set Email OTP Expiration to 86400 seconds in the Email provider settings of each hosted project, matching `otp_expiry` in `supabase/config.toml`. Email links last 24 hours because a shop may open the sign-up email the next day. Supabase has one expiry for every email link, so the password recovery link lasts 24 hours too.
 - The logo in the email is served from the site (`/email/logo.png`), so the hosted `site_url` must be the public domain for the image to load.
-- The form is a CUIT oracle at the cost of one fresh confirmed email per probe, since a duplicate CUIT fails after the email is confirmed. The captcha (see Captcha) and Auth's email rate limit make probing expensive. The go-live project sends Auth emails through custom SMTP (Resend) and keeps the default limit of 30 emails per hour: the limit is project-wide, so a lower one would slow real clients as much as a prober, and the launch-day sign-ups most of all. Squatted CUITs are caught by admin approval, because every client starts `pending`.
+- The form is a CUIT oracle at the cost of one fresh confirmed email per probe, since a duplicate CUIT fails after the email is confirmed. The captcha (see Captcha) and Auth's email rate limit make probing expensive. The production project sends Auth emails through custom SMTP (Resend) and keeps the default limit of 30 emails per hour: the limit is project-wide, so a lower one would slow real clients as much as a prober, and the launch-day sign-ups most of all. Squatted CUITs are caught by admin approval, because every client starts `pending`.
 - `minimum_password_length` in `supabase/config.toml` and `PASSWORD_MIN_LENGTH` in `src/app/(site)/auth/confirm/registration.ts` must match.
 
 ### Password recovery
@@ -341,7 +341,7 @@ The email uses the recovery template, `supabase/templates/recovery.html`. Its li
 
 The eligibility filter lives in the app, not in Auth: anyone can call Auth's `/recover` directly with the public key, which sends the recovery email to any existing user. That is acceptable because using the token still requires access to the inbox, and Auth's captcha (see Captcha) makes the call need a Turnstile token.
 
-Setup on each hosted project (demo and go-live), in addition to the sign-up setup: `content_path` only works locally, so paste the subject and the HTML of `recovery.html` in the dashboard (Authentication > Email Templates > Reset password). The link lasts as long as the sign-up one (`otp_expiry`).
+Setup on each hosted project (demo and production), in addition to the sign-up setup: `content_path` only works locally, so paste the subject and the HTML of `recovery.html` in the dashboard (Authentication > Email Templates > Reset password). The link lasts as long as the sign-up one (`otp_expiry`).
 
 ### Captcha
 
@@ -358,7 +358,7 @@ Auth cannot enable it per endpoint: with `[auth.captcha]` on, `/signup`, `/token
 Setup:
 
 - Locally, in tests and in the demo, use Cloudflare's test keys, which accept every token: site key `1x00000000000000000000AA` in `NEXT_PUBLIC_TURNSTILE_SITE_KEY` (`.env.local`) and the matching secret `1x0000000000000000000000000000000AA` in `[auth.captcha]` of `supabase/config.toml`. After changing `config.toml`, run `pnpm db:stop && pnpm db:start`. With these keys the captcha protects nothing, which is accepted for the demo because it holds fake data only. On the demo project, set the test secret in the dashboard and the test site key in the Netlify environment.
-- At go-live, create the widget in the client's Cloudflare account (never real keys in the demo). Put the site key in the hosting environment as `NEXT_PUBLIC_TURNSTILE_SITE_KEY` (it is public; redeploy after setting it) and the secret key in the Supabase dashboard (Authentication > Attack Protection > Enable CAPTCHA protection, provider Turnstile). The widget's hostnames must include the site's domain.
+- In production, create the widget in the shared project's Cloudflare account (never real keys in the demo). Put the site key in the hosting environment as `NEXT_PUBLIC_TURNSTILE_SITE_KEY` (it is public; redeploy after setting it) and the secret key in the Supabase dashboard (Authentication > Attack Protection > Enable CAPTCHA protection, provider Turnstile). The widget's hostnames must include the site's domain.
 - Enable the captcha in the hosted dashboard (demo included) only after the widget is deployed with its site key. Otherwise every sign-up, login and recovery fails. Do not use `supabase config push`.
 
 ### Login
@@ -425,7 +425,7 @@ Admins are added by hand in each environment (local, demo, production), because 
 
    ```sql
    insert into public.admins (user_id)
-   select id from auth.users where email = 'jose@example.com';
+   select id from auth.users where email = 'admin@example.com';
    ```
 
 ## Reading data from the app

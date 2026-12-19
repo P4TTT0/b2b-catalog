@@ -29,7 +29,7 @@ vi.mock("@/auth/adminClient", () => {
 });
 vi.mock("@/email/sendEmail", () => ({ sendEmail: mocks.sendEmail }));
 vi.mock("@/settings/siteSettings", () => ({
-  getSiteSettings: async () => ({ email: "jose@example.com" }),
+  getSiteSettings: async () => ({ email: "admin@example.com" }),
 }));
 
 const call = (token: string | null = "cron") =>
@@ -69,7 +69,7 @@ test("emails the distributor when the last success is over two business days old
 
   expect(await response.json()).toEqual({ sent: true });
   expect(mocks.sendEmail).toHaveBeenCalledWith(
-    expect.objectContaining({ to: "jose@example.com" }),
+    expect.objectContaining({ to: "admin@example.com" }),
   );
 });
 

@@ -15,6 +15,7 @@ Closes #<issue>
 
 ## Migraciones
 - [ ] Si este PR agrega una migración: `pnpm db:reset` pasa en local y la app funciona con ella.
+- [ ] Si este PR agrega una migración: es compatible con el código desplegado y con los datos existentes, y ya se aplicó en producción (`pnpm supabase db push --linked`). El aviso va al principio de la descripción.
 - [ ] Si cambia RLS, policies, triggers o constraints: trae su test en `supabase/tests/` y `pnpm db:test` pasa.
 
 ## Cambios incompatibles
