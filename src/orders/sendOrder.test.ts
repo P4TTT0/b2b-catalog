@@ -145,6 +145,28 @@ test("an order send_order refuses for being below the minimum is not emailed", a
   expect(console.error).not.toHaveBeenCalled();
 });
 
+test("sends the client's note with the order", async () => {
+  await sendOrder("Si no hay azul, mandar rojo");
+
+  expect(mocks.rpc).toHaveBeenCalledWith("send_order", {
+    p_note: "Si no hay azul, mandar rojo",
+  });
+});
+
+test("a note send_order refuses for being too long is not emailed, and says so", async () => {
+  mocks.rpc.mockResolvedValue({
+    data: null,
+    error: { code: "V3203", message: "The note is too long" },
+  });
+
+  const result = await sendOrder("x".repeat(501));
+
+  expect(result.ok).toBe(false);
+  expect(result.message).toContain("aclaraciones");
+  expect(mocks.sendEmail).not.toHaveBeenCalled();
+  expect(console.error).not.toHaveBeenCalled();
+});
+
 test("the order note shows the contact email and phone of the site settings", async () => {
   await sendOrder();
 

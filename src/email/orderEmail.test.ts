@@ -60,6 +60,35 @@ test("mentions the attached note only when it is attached", () => {
   expect(orderEmail(...args, false).text).not.toContain("PDF");
 });
 
+test("shows the client's note in the distributor's email and the client's copy, escaped, and nothing without one", () => {
+  const withNote = { ...order, note: "Si no hay azul,\nmandar <b>rojo</b>" };
+  const args = ["https://lionel.example", withNote, "ana@sol.example"] as const;
+
+  const distributor = orderEmail(...args, false);
+  const copy = orderCopyEmail(...args);
+  for (const body of [
+    distributor.html,
+    distributor.text,
+    copy.html,
+    copy.text,
+  ]) {
+    expect(body).toContain("Aclaraciones");
+    expect(body).toContain("Si no hay azul,");
+  }
+  expect(distributor.html).toContain("Si no hay azul,<br />mandar &lt;b&gt;rojo&lt;/b&gt;");
+  expect(distributor.html).not.toContain("<b>rojo");
+  expect(distributor.text).toContain("Si no hay azul,\nmandar <b>rojo</b>");
+
+  const plain = orderEmail(
+    "https://lionel.example",
+    order,
+    "ana@sol.example",
+    false,
+  );
+  expect(plain.html).not.toContain("Aclaraciones");
+  expect(plain.text).not.toContain("Aclaraciones");
+});
+
 test("escapes what the client typed", () => {
   const { html } = orderEmail(
     "https://lionel.example",

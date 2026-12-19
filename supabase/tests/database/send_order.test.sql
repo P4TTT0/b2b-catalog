@@ -1,6 +1,6 @@
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(16);
+select plan(33);
 
 -- Users: a approved client, c pending. Ids, tax ids and codes the seed does not use.
 insert into auth.users (id) values
@@ -55,6 +55,11 @@ select lives_ok($$ select set_config('test.order_id', public.send_order()::text,
 select is(
   (select client_id from public.orders where id = current_setting('test.order_id')::uuid),
   '00000000-0000-0000-0000-0000000005a0'::uuid, 'the order belongs to the client'
+);
+-- The code deployed before the note calls send_order with no arguments: it must still resolve and send no note.
+select is(
+  (select note from public.orders where id = current_setting('test.order_id')::uuid),
+  null, 'send_order() with no arguments still works and saves no note'
 );
 select results_eq(
   $$ select product_code, product_name, variant_name, quantity, unit_price from public.order_items
@@ -123,8 +128,84 @@ select throws_ok(
   '42501', null, 'a client cannot write orders directly'
 );
 
+-- The note: trimmed, blank is none, refused above 500 characters (measured after the trim). Each send needs a line.
+do $$ begin perform public.add_to_cart('SEND-1', null, 1); end $$;
+select throws_ok(
+  $$ select public.send_order(repeat('x', 501)) $$, 'V3203', 'The note is too long', 'a note over 500 characters is refused'
+);
+select is(
+  (select count(*)::int from public.cart_items ci join public.products p on p.id = ci.product_id where p.code = 'SEND-1'),
+  1, 'a refused note leaves the cart untouched'
+);
+
+select lives_ok(
+  $$ select set_config('test.order_id', public.send_order(E'  si no hay azul,\nmandar rojo \t\r\n')::text, true) $$,
+  'an order is sent with a note'
+);
+select is(
+  (select note from public.orders where id = current_setting('test.order_id')::uuid),
+  E'si no hay azul,\nmandar rojo', 'the note is saved without the whitespace around it'
+);
+
+do $$ begin perform public.add_to_cart('SEND-1', null, 1); end $$;
+select lives_ok(
+  $$ select set_config('test.order_id', public.send_order(E' \n\t ')::text, true) $$, 'an order is sent with a blank note'
+);
+select is(
+  (select note from public.orders where id = current_setting('test.order_id')::uuid), null, 'a blank note is saved as none'
+);
+
+do $$ begin perform public.add_to_cart('SEND-1', null, 1); end $$;
+select lives_ok(
+  $$ select set_config('test.order_id', public.send_order(' ' || repeat('é', 500) || ' ')::text, true) $$,
+  'a note of exactly 500 characters is sent, the spaces around it not counted'
+);
+select is(
+  (select char_length(note) from public.orders where id = current_setting('test.order_id')::uuid),
+  500, 'the 500 characters are kept'
+);
+
+-- Non-breaking spaces (chr(160)) count as blanks too.
+do $$ begin perform public.add_to_cart('SEND-1', null, 1); end $$;
+select lives_ok(
+  $$ select set_config('test.order_id', public.send_order(chr(160) || ' ' || chr(160))::text, true) $$,
+  'an order is sent with a note of only non-breaking spaces'
+);
+select is(
+  (select note from public.orders where id = current_setting('test.order_id')::uuid), null,
+  'a note of only non-breaking spaces is saved as none'
+);
+
+do $$ begin perform public.add_to_cart('SEND-1', null, 1); end $$;
+select lives_ok(
+  $$ select set_config('test.order_id', public.send_order(chr(160) || ' azul' || chr(160))::text, true) $$,
+  'an order is sent with a note padded with non-breaking spaces'
+);
+select is(
+  (select note from public.orders where id = current_setting('test.order_id')::uuid), 'azul',
+  'the non-breaking spaces around the note are trimmed'
+);
+
 reset role;
-select ok(not has_function_privilege('anon', 'public.send_order()', 'execute'), 'anon cannot call send_order');
+select is(
+  (select count(*)::int from pg_proc where proname = 'send_order' and pronamespace = 'public'::regnamespace),
+  1, 'send_order has no overload left from before the note'
+);
+select ok(not has_function_privilege('anon', 'public.send_order(text)', 'execute'), 'anon cannot call send_order');
+
+-- The table itself refuses a note that is padded or blank, whatever writes it.
+select throws_ok(
+  $$ update public.orders set note = chr(160) || 'azul' where id = current_setting('test.order_id')::uuid $$,
+  '23514', 'new row for relation "orders" violates check constraint "orders_note_check"', 'a note with leading whitespace is refused'
+);
+select throws_ok(
+  $$ update public.orders set note = 'azul ' where id = current_setting('test.order_id')::uuid $$,
+  '23514', 'new row for relation "orders" violates check constraint "orders_note_check"', 'a note with trailing whitespace is refused'
+);
+select throws_ok(
+  $$ update public.orders set note = '' where id = current_setting('test.order_id')::uuid $$,
+  '23514', 'new row for relation "orders" violates check constraint "orders_note_check"', 'a blank note is refused'
+);
 
 select * from finish();
 rollback;

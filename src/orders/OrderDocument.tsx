@@ -137,6 +137,20 @@ export function OrderDocument({
           ))}
         </ul>
       </section>
+
+      {order.note && (
+        <section
+          aria-label="Aclaraciones"
+          className="overflow-hidden rounded-md border border-divider bg-white"
+        >
+          <h2 className="border-b border-divider bg-surface px-5 py-3 text-small font-bold tracking-wide text-navy uppercase">
+            Aclaraciones
+          </h2>
+          <p className="px-5 py-4 break-words whitespace-pre-line">
+            {order.note}
+          </p>
+        </section>
+      )}
     </>
   );
 }
