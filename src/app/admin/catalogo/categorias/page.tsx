@@ -11,8 +11,9 @@ export const metadata: Metadata = { robots: { index: false } };
 export default function AdminCategoriesPage() {
   return (
     <Suspense fallback={<CategoriesSkeleton />}>
-      <RequireAdmin />
-      <CategoriesPanel />
+      <RequireAdmin>
+        <CategoriesPanel />
+      </RequireAdmin>
     </Suspense>
   );
 }
