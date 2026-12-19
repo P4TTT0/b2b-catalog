@@ -1,5 +1,5 @@
-import { fireEvent, render, screen } from "@testing-library/react";
-import { expect, test } from "vitest";
+import { fireEvent, render, screen, within } from "@testing-library/react";
+import { beforeAll, expect, test } from "vitest";
 
 import { ProductGallery } from "./ProductGallery";
 import type { ProductDetail } from "./products";
@@ -19,6 +19,17 @@ const product = {
   variants: [],
   hasVariants: false,
 } as ProductDetail;
+
+// jsdom does not implement modal dialogs: the stubs set and remove the open attribute and fire the close event.
+beforeAll(() => {
+  HTMLDialogElement.prototype.showModal = function () {
+    this.setAttribute("open", "");
+  };
+  HTMLDialogElement.prototype.close = function () {
+    this.removeAttribute("open");
+    this.dispatchEvent(new Event("close"));
+  };
+});
 
 test("next and previous move through the photos and wrap around", () => {
   render(<ProductGallery product={product} />);
@@ -48,6 +59,24 @@ test("a thumbnail shows its photo and is marked as the current one", () => {
   ).toBeNull();
 });
 
+test("the photo opens the viewer on the shown photo and closing returns to the gallery", () => {
+  render(<ProductGallery product={product} />);
+
+  fireEvent.click(screen.getByRole("button", { name: "Ver foto 2" }));
+  const open = screen.getByRole("button", { name: "Ampliar foto" });
+  fireEvent.click(open);
+  const viewer = screen.getByRole("dialog", { name: product.name });
+  within(viewer).getByText("2/3");
+  fireEvent.click(
+    within(viewer).getByRole("button", { name: "Foto siguiente" }),
+  );
+  fireEvent.click(within(viewer).getByRole("button", { name: "Cerrar" }));
+
+  expect(screen.queryByRole("dialog")).toBeNull();
+  screen.getByText("3/3");
+  expect(document.activeElement).toBe(open);
+});
+
 test("a single photo has no counter, arrows or thumbnails", () => {
   render(
     <ProductGallery
@@ -56,7 +85,9 @@ test("a single photo has no counter, arrows or thumbnails", () => {
   );
 
   expect(screen.queryByText(/\d\/\d/)).toBeNull();
-  expect(screen.queryByRole("button")).toBeNull();
+  expect(screen.getAllByRole("button")).toEqual([
+    screen.getByRole("button", { name: "Ampliar foto" }),
+  ]);
 });
 
 test("a product without photos has no counter or buttons", () => {

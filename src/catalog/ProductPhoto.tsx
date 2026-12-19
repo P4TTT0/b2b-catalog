@@ -12,6 +12,7 @@ export function ProductPhoto({
   icon,
   sizes,
   priority,
+  onError,
   className,
   iconClassName,
 }: {
@@ -20,6 +21,7 @@ export function ProductPhoto({
   icon: CategoryIconKey;
   sizes: string;
   priority?: boolean;
+  onError?: () => void;
   className: string;
   iconClassName: string;
 }) {
@@ -38,7 +40,10 @@ export function ProductPhoto({
       fill
       sizes={sizes}
       priority={priority}
-      onError={() => setFailed(true)}
+      onError={() => {
+        setFailed(true);
+        onError?.();
+      }}
       className={className}
     />
   );
