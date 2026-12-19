@@ -79,6 +79,18 @@ test("only the variants with a quantity are sent", async () => {
   );
 });
 
+test("a summary counts the variants and units picked, which a long list can scroll out of view", async () => {
+  await show(product);
+  screen.getByText("1 elegido · 6 u.");
+
+  fireEvent.click(stepper("Azul").getByRole("button", { name: "Sumar 6" }));
+  screen.getByText("2 elegidos · 12 u.");
+
+  fireEvent.click(stepper("Rojo").getByRole("button", { name: "Restar 6" }));
+  fireEvent.click(stepper("Azul").getByRole("button", { name: "Restar 6" }));
+  expect(screen.queryByText(/elegid/)).toBeNull();
+});
+
 test("a variant's quantity can be picked from its list, which offers leaving it out", async () => {
   await show(product);
   const list = stepper("Azul").getByRole("combobox", {

@@ -88,10 +88,20 @@ export function PurchaseForm({
       {variants.length > 0 ? (
         <fieldset className="flex flex-col gap-2">
           <legend className={`pb-1 ${variantsTitleClasses}`}>Variantes</legend>
-          <p className="text-small text-muted">
-            {quantityRule(minQuantity, step)}
-          </p>
-          <ul className="flex flex-col divide-y-2 divide-dashed divide-divider border-t-2 border-dashed border-divider">
+          <div className="flex flex-wrap items-baseline justify-between gap-x-3">
+            <p className="text-small text-muted">
+              {quantityRule(minQuantity, step)}
+            </p>
+            {/* The list can scroll the picked variants out of view; this keeps them counted. Always rendered, even
+                empty, so the live region exists before its text changes and screen readers announce it. */}
+            <p aria-live="polite" className="text-small font-bold text-success">
+              {lines.length > 0 &&
+                `${lines.length} ${lines.length === 1 ? "elegido" : "elegidos"} · ${totalQuantity} u.`}
+            </p>
+          </div>
+          {/* From lg a long list scrolls inside the panel, a little over five rows, so the cut row shows there is
+              more; below lg the page is one column and a scroll inside it would trap the thumb. */}
+          <ul className="scroll-shadows flex flex-col divide-y-2 divide-dashed divide-divider border-t-2 border-dashed border-divider lg:max-h-80 lg:overflow-y-auto">
             {variants.map((variant) => (
               <VariantRow
                 key={variant.name}

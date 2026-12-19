@@ -450,6 +450,26 @@ body:has(dialog[open]) {
   overflow: hidden;
 }
 
+/* A soft shadow at the edge of a scrolling list where more rows hide, gone once the list reaches that end. The white
+   covers scroll with the content (local) and hide the shadows, fixed to the box (scroll), at the ends. CSS only, so a
+   list too short to scroll shows nothing. The covers are white, so the list must sit on white. */
+.scroll-shadows {
+  --scroll-shadow: color-mix(in srgb, var(--color-navy) 20%, transparent);
+  background:
+    linear-gradient(white 30%, transparent) top / 100% 40px no-repeat local,
+    linear-gradient(transparent, white 70%) bottom / 100% 40px no-repeat local,
+    radial-gradient(farthest-side at 50% 0, var(--scroll-shadow), transparent)
+      top / 100% 14px no-repeat scroll,
+    radial-gradient(
+        farthest-side at 50% 100%,
+        var(--scroll-shadow),
+        transparent
+      )
+      bottom / 100% 14px no-repeat scroll;
+  scrollbar-width: thin;
+  scrollbar-color: var(--color-line) transparent;
+}
+
 /* The quantity list (QuantitySelect) in the site's look where the browser lets a select be styled (base-select);
    elsewhere these rules do not apply and it stays the native list. The select itself is invisible over the number:
    only its list shows. Separate rules, so a browser that does not know ::picker(select) still reads the rest. */
