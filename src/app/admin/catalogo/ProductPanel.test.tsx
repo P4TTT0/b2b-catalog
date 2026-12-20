@@ -344,9 +344,9 @@ test("a product without a price row cannot have a sale price", () => {
   expect(field("Precio de oferta").disabled).toBe(true);
 });
 
-// The shortcut buttons that sit beside a date field.
+// The shortcut buttons that sit below a date field, in the group that holds both.
 const shortcuts = (label: string) =>
-  within(field(label).closest(".items-end") as HTMLElement);
+  within(field(label).closest("div.flex-col")?.parentElement as HTMLElement);
 
 test("the novelty date is editable, fills with 30 days and clears", () => {
   renderPanel();
@@ -398,6 +398,14 @@ test("an offer that already ended says so and shows no discount", () => {
 
   screen.getByText("Venció");
   expect(screen.queryByText("-20 %")).toBeNull();
+});
+
+test("the ended notice stays out of the date field, so the date can be read", () => {
+  renderPanel({ salePrice: 17520, saleUntil: "2026-11-17" });
+
+  const date = field("Oferta hasta");
+  expect(date.value).toBe("2026-11-17");
+  expect(date.parentElement?.contains(screen.getByText("Venció"))).toBe(false);
 });
 
 test("an offer that ends today still counts", () => {

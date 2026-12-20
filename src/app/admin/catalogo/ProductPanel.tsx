@@ -190,7 +190,7 @@ function UntilField({
   onChange,
   error,
   help,
-  adornment,
+  notice,
   today,
   days,
   disabled,
@@ -200,43 +200,49 @@ function UntilField({
   onChange: (value: string) => void;
   error?: string;
   help: ReactNode;
-  adornment?: ReactNode;
+  notice?: ReactNode;
   today: string;
   days: number[];
   disabled?: boolean;
 }) {
+  // The shortcuts go below the date: beside it, they leave the date too narrow to read in the drawer.
   return (
-    <div className="flex items-end gap-2">
+    <div className="flex flex-col gap-2">
       <TextField
         label={label}
         type="date"
         value={value}
         onChange={(event) => onChange(event.target.value)}
         error={error}
-        className="flex-1"
-        help={help}
-        adornment={adornment}
+        help={
+          <>
+            {help}
+            {notice}
+          </>
+        }
         disabled={disabled}
       />
-      {days.map((count) => (
+      <div className="flex flex-wrap gap-2">
+        {days.map((count) => (
+          <button
+            key={count}
+            type="button"
+            disabled={disabled}
+            onClick={() => onChange(addDays(today, count))}
+            className={shortcutButton}
+          >
+            {count} días
+          </button>
+        ))}
         <button
-          key={count}
           type="button"
-          disabled={disabled}
-          onClick={() => onChange(addDays(today, count))}
+          disabled={disabled || !value}
+          onClick={() => onChange("")}
           className={shortcutButton}
         >
-          {count} días
+          Quitar
         </button>
-      ))}
-      <button
-        type="button"
-        disabled={disabled || !value}
-        onClick={() => onChange("")}
-        className={shortcutButton}
-      >
-        Quitar
-      </button>
+      </div>
     </div>
   );
 }
@@ -616,9 +622,9 @@ function ProductForm({
                 precio de lista. Vacío: la oferta no vence.
               </HelpTip>
             }
-            adornment={
+            notice={
               expired && (
-                <span className="flex items-center rounded-sm bg-warning-bg px-2.5 font-bold text-warning">
+                <span className="ml-auto rounded-sm bg-warning-bg px-2.5 py-0.5 font-bold text-warning">
                   Venció
                 </span>
               )
