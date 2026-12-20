@@ -35,6 +35,7 @@ function form(overrides: Record<string, string> = {}) {
     step: "10",
     salePrice: "",
     newUntil: "",
+    saleUntil: "",
     soldOut: "false",
     ...overrides,
   };
@@ -129,6 +130,8 @@ test("saveProduct saves the fields the admin owns in one call", async () => {
     p_sold_out: null,
     p_set_sale_price: false,
     p_sale_price: null,
+    p_set_sale_until: false,
+    p_sale_until: null,
   });
   expect(mocks.revalidatePath).toHaveBeenCalledWith(
     "/admin/catalogo",
@@ -264,4 +267,59 @@ test("markReviewed reports a product that is not there, and rejects who is not a
   mocks.viewer = { kind: "guest" };
   expect((await markReviewed("41210")).ok).toBe(false);
   expect(mocks.reviewDelete).not.toHaveBeenCalled();
+});
+
+test("saveProduct sets, changes and clears the offer end without touching the sale price", async () => {
+  mocks.current.mockResolvedValue({
+    data: {
+      id: "p1",
+      sold_out: false,
+      product_prices: {
+        price: 1000,
+        sale_price: 899.5,
+        sale_until: "2026-12-01",
+      },
+    },
+    error: null,
+  });
+
+  await saveProduct(form({ salePrice: "900", saleUntil: "2026-12-31" }));
+  expect(saved()).toMatchObject({
+    p_set_sale_price: false,
+    p_set_sale_until: true,
+    p_sale_until: "2026-12-31",
+  });
+
+  await saveProduct(form({ salePrice: "900", saleUntil: "" }));
+  expect(saved()).toMatchObject({
+    p_set_sale_until: true,
+    p_sale_until: null,
+  });
+
+  await saveProduct(form({ salePrice: "900", saleUntil: "2026-12-01" }));
+  expect(saved()).toMatchObject({
+    p_set_sale_until: false,
+    p_sale_until: null,
+  });
+});
+
+test("saveProduct drops the offer end typed without a sale price", async () => {
+  await saveProduct(form({ salePrice: "", saleUntil: "2026-12-31" }));
+
+  expect(saved()).toMatchObject({
+    p_set_sale_until: false,
+    p_sale_until: null,
+  });
+});
+
+test("saveProduct rejects an invalid offer end", async () => {
+  const result = await saveProduct(
+    form({ salePrice: "900", saleUntil: "2026-02-30" }),
+  );
+
+  expect(result).toMatchObject({
+    ok: false,
+    errors: { saleUntil: expect.any(String) },
+  });
+  expect(mocks.rpc).not.toHaveBeenCalled();
 });

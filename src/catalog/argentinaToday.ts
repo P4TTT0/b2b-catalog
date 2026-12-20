@@ -10,10 +10,10 @@ export function argentinaStartOfToday(now = new Date()) {
   return new Date(`${argentinaToday(now)}T00:00:00-03:00`);
 }
 
-// The Argentine calendar day `days` after today: the default end of a novelty.
-export function argentinaDaysFromToday(days: number, now = new Date()) {
-  const [year, month, day] = argentinaToday(now).split("-").map(Number);
-  return new Date(Date.UTC(year, month - 1, day + days))
+// The calendar day `days` after `day` (YYYY-MM-DD).
+export function addDays(day: string, days: number) {
+  const [year, month, dayOfMonth] = day.split("-").map(Number);
+  return new Date(Date.UTC(year, month - 1, dayOfMonth + days))
     .toISOString()
     .slice(0, 10);
 }

@@ -1,6 +1,6 @@
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(41);
+select plan(42);
 
 -- Seed users: a0...01 is the admin, c0...04 an approved client.
 insert into public.categories (slug, name) values ('vs-test', 'Ventas 32 sync test');
@@ -12,6 +12,9 @@ insert into public.product_prices (product_id, price, sale_price)
 select p.id, v.price, v.sale
 from (values ('VS-1', 100, null), ('VS-2', 500, null), ('VS-3', 1000, 800), ('VS-4', 1000, 900), ('VS-5', 1000, 500), ('VS-8', 1000, 999), ('VS-9', 200, null)) as v (code, price, sale)
 join public.products p on p.code = v.code;
+update public.product_prices set sale_until = case when p.code = 'VS-3' then '2099-01-01'::date else '2000-01-01'::date end
+from public.products p
+where p.id = product_id and p.code in ('VS-3', 'VS-4');
 
 -- The current products as the sync would send them, so the price tests leave the products as they are.
 create function public.test_current_products(p_missing text[] default '{}') returns jsonb language sql as $$
@@ -63,6 +66,10 @@ select is(
 select is(
   (select sale_price from public.product_prices pp join public.products p on p.id = pp.product_id where p.code = 'VS-4'),
   855::numeric, 'a sale keeps its percentage when the price goes down, in whole pesos'
+);
+select is(
+  (select array_agg(pp.sale_until order by p.code) from public.product_prices pp join public.products p on p.id = pp.product_id where p.code in ('VS-3', 'VS-4')),
+  array['2099-01-01', '2000-01-01']::date[], 'rescaling a sale leaves its end alone, even a past one, so an ended offer stays ended'
 );
 select is(
   (select sale_price from public.product_prices pp join public.products p on p.id = pp.product_id where p.code = 'VS-5'),

@@ -9,6 +9,8 @@ export type ProductFields = {
   salePrice: string;
   // YYYY-MM-DD, or empty.
   newUntil: string;
+  // YYYY-MM-DD, or empty: the last day the offer counts.
+  saleUntil: string;
   // The id of the category the product is filed under, or empty for none.
   categoryId: string;
 };
@@ -22,6 +24,7 @@ type ValidProduct = {
   step: number;
   salePrice: number | null;
   newUntil: string | null;
+  saleUntil: string | null;
   categoryId: string | null;
 };
 
@@ -65,6 +68,7 @@ export function validateProduct(
   const step = fields.step.trim();
   const salePrice = fields.salePrice.trim();
   const newUntil = fields.newUntil.trim();
+  const saleUntil = fields.saleUntil.trim();
   const categoryId = fields.categoryId.trim();
   const errors: ProductErrors = {};
 
@@ -88,6 +92,9 @@ export function validateProduct(
   if (newUntil && !isCalendarDay(newUntil)) {
     errors.newUntil = "Ingresá una fecha válida.";
   }
+  if (saleUntil && !isCalendarDay(saleUntil)) {
+    errors.saleUntil = "Ingresá una fecha válida.";
+  }
   if (categoryId && !UUID.test(categoryId)) {
     errors.categoryId = "Elegí una categoría de la lista.";
   }
@@ -102,6 +109,7 @@ export function validateProduct(
       step: Number(step),
       salePrice: salePrice ? Number(salePrice) : null,
       newUntil: newUntil || null,
+      saleUntil: saleUntil || null,
       categoryId: categoryId || null,
     },
   };

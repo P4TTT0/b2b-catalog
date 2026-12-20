@@ -41,7 +41,7 @@ export type ProductCardRow = {
   category: ProductCategory;
   variants: { name: string; is_sold_out: boolean; position: number }[];
   product_images: { path: string; position: number }[];
-  product_prices: { price: number; sale_price: number | null } | null;
+  product_prices: { price: number; active_sale_price: number | null } | null;
 };
 
 export type ProductRow = ProductCardRow & {
@@ -49,7 +49,7 @@ export type ProductRow = ProductCardRow & {
   category_id: string;
 };
 
-export const productCardColumns = `code, name:shown_name, min_quantity, step, is_sold_out, new_until, discount_percent, ${PRODUCT_CATEGORY_EMBED}, variants(name, is_sold_out, position), product_images(path, position), product_prices(price, sale_price)`;
+export const productCardColumns = `code, name:shown_name, min_quantity, step, is_sold_out, new_until, discount_percent, ${PRODUCT_CATEGORY_EMBED}, variants(name, is_sold_out, position), product_images(path, position), product_prices(price, active_sale_price)`;
 
 const productColumns = `${productCardColumns}, description, category_id`;
 
@@ -247,7 +247,7 @@ export function toProduct(
     href: `/productos/${row.code.toLowerCase()}`,
     category: resolveCategory(row.category).category,
     price: row.product_prices?.price,
-    salePrice: row.product_prices?.sale_price ?? undefined,
+    salePrice: row.product_prices?.active_sale_price ?? undefined,
     discountPercent: row.discount_percent ?? undefined,
     minQuantity: row.min_quantity,
     step: row.step,

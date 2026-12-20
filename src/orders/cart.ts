@@ -41,7 +41,7 @@ type CartRow = {
     is_sold_out: boolean;
     category: ProductCategory;
     product_images: { path: string; position: number }[];
-    product_prices: { price: number; sale_price: number | null } | null;
+    product_prices: { price: number; active_sale_price: number | null } | null;
   } | null;
   variant: { name: string; is_sold_out: boolean } | null;
 };
@@ -111,7 +111,7 @@ export async function getCart(): Promise<CartLine[]> {
   const { data, error } = await supabase
     .from("cart_items")
     .select(
-      `id, quantity, product:products(code, name:shown_name, min_quantity, step, is_sold_out, ${PRODUCT_CATEGORY_EMBED}, product_images(path, position), product_prices(price, sale_price)), variant:variants(name, is_sold_out)`,
+      `id, quantity, product:products(code, name:shown_name, min_quantity, step, is_sold_out, ${PRODUCT_CATEGORY_EMBED}, product_images(path, position), product_prices(price, active_sale_price)), variant:variants(name, is_sold_out)`,
     )
     .order("created_at")
     .overrideTypes<CartRow[], { merge: false }>();
@@ -133,7 +133,7 @@ export async function getCart(): Promise<CartLine[]> {
         quantity,
         minQuantity: product.min_quantity,
         step: product.step,
-        unitPrice: prices.sale_price ?? prices.price,
+        unitPrice: prices.active_sale_price ?? prices.price,
         soldOut: variant ? variant.is_sold_out : product.is_sold_out,
       },
     ];

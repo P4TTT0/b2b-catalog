@@ -1,6 +1,6 @@
 import { cookies } from "next/headers";
 
-import { argentinaDaysFromToday } from "@/catalog/argentinaToday";
+import { argentinaToday } from "@/catalog/argentinaToday";
 import { pageSummary } from "@/catalog/Pagination";
 import { formatWholeNumber } from "@/catalog/price";
 import { ActionHint } from "@/ui/ActionHint";
@@ -30,8 +30,6 @@ import { CatalogToolbar } from "./CatalogToolbar";
 import { ProductPanel } from "./ProductPanel";
 import { ProductTable } from "./ProductTable";
 import { SideDrawer } from "./SideDrawer";
-
-const NEW_DAYS = 30;
 
 const pills: {
   filter?: CatalogFilter;
@@ -174,7 +172,7 @@ export async function CatalogPanel({
           categories={categoryChoices(tree)}
           closeHref={catalogHref(query)}
           neighbours={neighbours}
-          defaultNewUntil={argentinaDaysFromToday(NEW_DAYS)}
+          today={argentinaToday()}
         />
       ) : (
         code && (
