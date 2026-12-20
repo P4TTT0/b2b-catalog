@@ -34,7 +34,7 @@ export type CatalogQuery = {
   unlisted: boolean;
   page: number;
   pageSize: number;
-  // The size the user has saved (or the default): the one a link may leave out of the address.
+  // The size the user has saved (or the default): the one a link to the first page may leave out of the address.
   preferredPageSize: number;
   // Without it the table keeps its own order: the best match first when searching, then by name and code.
   order?: CatalogOrder;
@@ -83,7 +83,8 @@ export function productFrom(params: SearchParams): string | undefined {
   return typeof code === "string" && code.trim() ? code.trim() : undefined;
 }
 
-// Defaults stay out of the URL, so the plain table and its first page are one address.
+// Defaults stay out of the URL, so the plain table and its first page are one address. Past the first page the size
+// always goes in: it decides which rows the page holds, and the saved size can change before a reload or a shared link.
 export function catalogHref(query: CatalogQuery, product?: string) {
   const params = new URLSearchParams();
   if (query.q) params.set("q", query.q);
@@ -96,7 +97,7 @@ export function catalogHref(query: CatalogQuery, product?: string) {
       `${query.order.descending ? "-" : ""}${query.order.column}`,
     );
   }
-  if (query.pageSize !== query.preferredPageSize) {
+  if (query.page > 1 || query.pageSize !== query.preferredPageSize) {
     params.set("por-pagina", String(query.pageSize));
   }
   if (query.page > 1) params.set("pagina", String(query.page));

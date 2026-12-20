@@ -132,8 +132,8 @@ async function openProduct(
 
 test("inside a page the arrows go to the next and previous rows of the same page", async () => {
   expect(await openProduct("B", 2, { before: "Z", after: "D" })).toEqual({
-    previousHref: "/admin/catalogo?pagina=2&producto=A",
-    nextHref: "/admin/catalogo?pagina=2&producto=C",
+    previousHref: "/admin/catalogo?por-pagina=5&pagina=2&producto=A",
+    nextHref: "/admin/catalogo?por-pagina=5&pagina=2&producto=C",
   });
 });
 
@@ -142,7 +142,7 @@ test("the first row of a page goes back to the last product of the page before, 
     previousHref: "/admin/catalogo?producto=Z",
   });
   expect(await openProduct("C", 2, { before: "Z", after: "D" })).toMatchObject({
-    nextHref: "/admin/catalogo?pagina=3&producto=D",
+    nextHref: "/admin/catalogo?por-pagina=5&pagina=3&producto=D",
   });
 });
 
@@ -152,7 +152,7 @@ test("the very first and the very last product have no arrow in that direction",
     nextHref: "/admin/catalogo?producto=B",
   });
   expect(await openProduct("C", 7, { before: "Z" })).toEqual({
-    previousHref: "/admin/catalogo?pagina=7&producto=B",
+    previousHref: "/admin/catalogo?por-pagina=5&pagina=7&producto=B",
     nextHref: undefined,
   });
 });

@@ -105,7 +105,18 @@ describe("the size a link leaves out", () => {
     );
   });
 
-  it("leaves out the saved size, and the default when nothing is saved", () => {
+  it("keeps the size past the first page, so a page shows the same rows whatever size is saved later", () => {
+    const pageThree = links({ pagina: "3" });
+    expect(pageThree).toBe("/admin/catalogo?por-pagina=5&pagina=3");
+    expect(
+      catalogQueryFrom(
+        Object.fromEntries(new URL(pageThree, "http://x").searchParams),
+        "100",
+      ).pageSize,
+    ).toBe(5);
+  });
+
+  it("leaves out the saved size on the first page, and the default when nothing is saved", () => {
     expect(links({}, "30")).toBe("/admin/catalogo");
     expect(links({ "por-pagina": "30" }, "30")).toBe("/admin/catalogo");
     expect(links({ "por-pagina": "5" })).toBe("/admin/catalogo");
@@ -138,7 +149,9 @@ describe("catalogHref", () => {
         },
         "41210",
       ),
-    ).toBe("/admin/catalogo?q=bic&filtro=oferta&pagina=2&producto=41210");
+    ).toBe(
+      "/admin/catalogo?q=bic&filtro=oferta&por-pagina=5&pagina=2&producto=41210",
+    );
   });
 });
 
