@@ -8,11 +8,17 @@ On a new machine, run `/setup-check` in Claude Code: it checks git, GitHub CLI, 
 
 ## Status
 
-Pre-launch: the store, the cart and orders, and the admin panel are built. What is left, mostly the launch, is in [docs/ROADMAP.md](docs/ROADMAP.md) and the open issues.
+In production: the store, the cart and orders, and the admin panel are live. What is left is in [docs/ROADMAP.md](docs/ROADMAP.md) and the open issues.
+
+**Every merge to `main` deploys to production** (`.github/workflows/deploy.yml`), against the production database. So:
+
+- Every migration is compatible with the code already deployed and with the existing data (see the resilience rules in [docs/DATABASE.md](docs/DATABASE.md#resilience-rules)).
+- Apply the migration to production only after the approval and a green CI, right before merging: `pnpm supabase db push --linked`. Earlier, a change asked in review could no longer reach production. The workflow does not run migrations.
+- The PR says so at the top of its description.
 
 ## The product in one minute
 
-B2B wholesale librería catalog (school and office supplies) for Distribuidora Lionel (Argentina). Client: José. Team: P4TTT0 and matigthb.
+B2B wholesale librería catalog (school and office supplies) for Distribuidora Lionel (Argentina). Team: P4TTT0 and matigthb.
 
 - **Public catalog:** categories, search, product page.
 - **Prices are private.** Only logged-in, admin-approved clients see them. New clients register and wait for approval; the admin can block clients.
@@ -51,8 +57,8 @@ B2B wholesale librería catalog (school and office supplies) for Distribuidora L
 
 | Layer | Choice |
 |-------|--------|
-| App | Next.js (React) on Vercel Pro (paid from the first remote deploy) |
-| Data, auth, files | Supabase (Postgres, Auth, Storage): local on Docker during development, Pro paid at go-live |
+| App | Next.js (React) on Vercel Pro (paid) |
+| Data, auth, files | Supabase (Postgres, Auth, Storage): local on Docker during development, Pro (paid) in production |
 | Transactional email | Resend, free plan (100 emails a day, 3,000 a month); Pro, paid by the client, if the volume requires it |
 | Captcha | Cloudflare Turnstile, Managed mode (free) |
 | Tooling | pnpm, Tailwind CSS, ESLint + Prettier, Vitest |
@@ -101,8 +107,15 @@ Every PR references an issue (1 issue = 1 PR). In prose write `issue #N` and `PR
    <type>(<scope>)!: <imperative lowercase description, no trailing period>
    ```
 
-   Scope is optional; `!` marks a breaking change. Scopes: `catalog auth orders admin db email ui infra deps`. The body follows `.github/PULL_REQUEST_TEMPLATE.md` and contains `Closes|Fixes|Resolves|Refs #N`.
-5. **Review.** One approval from the other dev before merge.
+   Scope is optional; `!` marks a breaking change. Scopes: `catalog auth orders admin db email ui infra deps`. The body follows `.github/PULL_REQUEST_TEMPLATE.md` and contains `Closes #N`, so the issue closes on merge.
+5. **Assignee and reviewer.** The PR is assigned to P4TTT0 and matigthb reviews it:
+
+   ```bash
+   gh pr create --assignee P4TTT0 --reviewer matigthb
+   ```
+
+6. **Chained PRs.** If the PR depends on another open PR, the first lines of its description warn of it: the merge order, and that after merging the previous PR this one needs a rebase on `main` (and probably conflict resolution).
+7. **Review.** One approval from the other dev before merge.
 
 Keep PRs under about 400 changed lines, or split them. Above that, add the label `size:exception`.
 
@@ -112,10 +125,10 @@ This repository is public. Never add real data (emails, phones, prices, products
 
 ## Demo
 
-A temporary demo lets José follow progress until launch. It runs on Netlify Free and Supabase Free in the devs' accounts. Netlify builds the `demo` branch of the former private repository, not this one, so the demo no longer updates.
+The temporary demo (Netlify Free and Supabase Free, in the devs' accounts) no longer updates. While it exists:
 
 - Never switch the Netlify team to a credit-based plan or use Netlify's AI agent runs, which can trigger that switch. It cannot be undone.
-- The seed creates local test users with a public password. If the demo is ever seeded with `--include-seed`, delete them right after: `delete from auth.users where email like '%@example.com';` (cascades to their identities, clients and admins).
+- The seed creates test users with a public password. If the demo is ever seeded with `--include-seed`, delete them right after: `delete from auth.users where email like '%@example.com';` (cascades to their identities, clients and admins).
 
 ## Roadmap
 

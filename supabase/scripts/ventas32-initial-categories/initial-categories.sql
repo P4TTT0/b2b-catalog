@@ -322,7 +322,7 @@ insert into cat_map values
   ('900', '900', 'Arte y manualidades', 'Masas y arcillas'); -- YESO / YESO
 
 -- Products that go to another category than their rubro says. It applies only while the product still has the
--- expected name: José reuses codes, so a renamed one is another product now.
+-- expected name: the client reuses codes, so a renamed one is another product now.
 create temp table cat_override (code text primary key, expected_name text not null, category text not null, subcategory text not null) on commit drop;
 insert into cat_override values
   ('215053', 'SQUISHY CHOCOLATE', 'Juguetería y regalería', 'Juegos y juguetes'),

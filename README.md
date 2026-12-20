@@ -6,8 +6,8 @@ Clients browse a public catalog by category or search. Prices are visible only t
 
 ## Stack
 
-- Next.js (React) on Vercel Pro (paid from the first remote deploy)
-- Supabase (Postgres, Auth, Storage): local on Docker during development, Pro paid at go-live
+- Next.js (React) on Vercel Pro (paid)
+- Supabase (Postgres, Auth, Storage): local on Docker during development, Pro (paid) in production
 - Resend (transactional email), free plan
 
 ## Getting started
@@ -46,7 +46,7 @@ The order to the distributor carries the order note ("Nota de pedido") as a PDF 
 
 ## Search engines
 
-`robots.txt`, `sitemap.xml`, each page's canonical, Open Graph and the schema.org data (company and products, never prices) use `SITE_URL` as the public address. `robots.txt` is built once, so the build needs `SITE_URL` too. After go-live, add the domain to Google Search Console and submit `/sitemap.xml`.
+`robots.txt`, `sitemap.xml`, each page's canonical, Open Graph and the schema.org data (company and products, never prices) use `SITE_URL` as the public address. `robots.txt` is built once, so the build needs `SITE_URL` too. Add the domain to Google Search Console and submit `/sitemap.xml`.
 
 AI assistants are welcome: `robots.txt` names their crawlers (GPTBot, ClaudeBot, PerplexityBot, Google-Extended and their search agents) with the same private paths as everyone else, and `/llms.txt` tells them, in Markdown, who the distributor is, how to buy, the categories and the contact, built per request from the categories and the site settings.
 
@@ -61,7 +61,7 @@ Configure it in the repository settings, under Secrets and variables › Actions
 
 The job is skipped while either variable is unset. The app's environment variables live in Vercel and `vercel pull` brings them.
 
-- **Migrations are not deployed by the workflow.** Before merging a PR whose code needs a new migration, push it to production with `pnpm supabase db push --linked` against the production project.
+- **Migrations are not deployed by the workflow.** After the approval and a green CI, right before merging a PR whose code needs a new migration, push it to production with `pnpm supabase db push --linked` against the production project.
 - **Redeploy** without a new commit with Actions › Deploy › Run workflow, from `main` (other branches are skipped).
 - **Rollback** with Instant Rollback in the Vercel dashboard.
 
@@ -69,8 +69,6 @@ The job is skipped while either variable is unset. The app's environment variabl
 
 - [@P4TTT0](https://github.com/P4TTT0)
 - [@matigthb](https://github.com/matigthb)
-
-Client: José.
 
 ## Contributing
 

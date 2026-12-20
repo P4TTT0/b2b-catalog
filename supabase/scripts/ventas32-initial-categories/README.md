@@ -11,4 +11,4 @@ A one-time script, not a migration: it creates the category tree and gives each 
 
 Local: `docker exec -i supabase_db_distribuidora-lionel psql -U postgres -v ON_ERROR_STOP=1 [-v apply=true] < initial-categories.sql` (pass `-v` before the file is read; psql reads the script from stdin). Production: the same with the Supabase connection string (`psql "<connection string>" ...`). The SQL editor does not work: it has no `\if`, and it shows only the last result.
 
-The mapping comes from the copy of 2026-11-11. Refresh it with José's next full copy if the script is run later; the dry run lists what changed.
+The mapping comes from the copy of 2026-11-11. Refresh it with the client's next full copy if the script is run later; the dry run lists what changed.
