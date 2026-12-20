@@ -1,6 +1,8 @@
--- Whether a client must reach the site's minimum order to send one. Off by default, for existing clients too: the
--- system takes no payments, so refusing an order costs more than letting a small one through.
+-- Whether a client must reach the site's minimum order to send one. Off by default for new clients: the system takes
+-- no payments, so refusing an order costs more than letting a small one through. The clients that exist now keep the
+-- minimum they already had, since until now it applied to everyone.
 alter table public.clients add column minimum_required boolean not null default false;
+update public.clients set minimum_required = true;
 
 -- Only the admin changes it. Clients are written through functions only (no update grant or policy).
 create function public.set_client_minimum_required(p_client_id uuid, p_required boolean)
