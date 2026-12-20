@@ -13,6 +13,10 @@ import {
 // Pointer events move less than this before it counts as a click, not a drag.
 export const DRAG_THRESHOLD = 5;
 
+// A mouse drag starts with the main button; touch and pen have no buttons to tell apart.
+export const isPrimaryPress = (event: PointerEvent<HTMLElement>) =>
+  event.pointerType !== "mouse" || event.button === 0;
+
 // Reorders a list by dragging with mouse, pen and touch (the HTML5 drag-and-drop API does not fire on touch screens)
 // and with the arrow keys. `itemProps(id)` goes on each item and `gripProps(id)` on the element that starts the drag
 // and takes the keys: a grip button, or the item itself when it is focusable. A press that starts on another button or
@@ -98,7 +102,7 @@ export function useReorderDrag({
       onMove(from, to);
     },
     onPointerDown(event: PointerEvent<HTMLElement>) {
-      if (disabled || (event.pointerType === "mouse" && event.button !== 0)) {
+      if (disabled || !isPrimaryPress(event)) {
         return;
       }
       const control = (event.target as Element).closest("button, input");
