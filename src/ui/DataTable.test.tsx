@@ -160,12 +160,12 @@ test("double click on the resizer goes back to the default width", () => {
   expect(JSON.parse(localStorage.getItem(KEY)!)).toEqual({});
 });
 
-test("it restores the saved widths", () => {
+test("it restores the saved widths, except for the column that takes the rest", () => {
   localStorage.setItem(KEY, JSON.stringify({ name: 320, city: 150 }));
 
   show();
 
-  expect(widths()).toEqual(["320px", "150px", "120px", "90px"]);
+  expect(widths()).toEqual(["320px", "", "120px", "90px"]);
 });
 
 test("a saved width below the minimum is raised to it", () => {
@@ -187,12 +187,15 @@ test("it ignores saved widths that are not valid", () => {
   expect(widths()).toEqual(["200px", "", "120px", "90px"]);
 });
 
-test("a fixed column has no resizer", () => {
+test("a fixed column and the column that takes the rest have no resizer", () => {
   show();
 
-  expect(screen.getAllByRole("separator")).toHaveLength(3);
+  expect(screen.getAllByRole("separator")).toHaveLength(2);
   expect(
     screen.queryByRole("separator", { name: "Cambiar ancho de Acciones" }),
+  ).toBeNull();
+  expect(
+    screen.queryByRole("separator", { name: "Cambiar ancho de Ciudad" }),
   ).toBeNull();
 });
 

@@ -28,7 +28,8 @@ export type Column<Row extends RowData> = {
   header: string;
   cell: (row: Row) => ReactNode;
   align?: "left" | "center" | "right";
-  // Initial width in px. Without it the column takes the space the others leave.
+  // Initial width in px. Without it the column takes the space the others leave, so it has no resizer and no saved
+  // width: with every column sized, the browser would spread the spare room over all of them, the fixed ones too.
   width?: number;
   // Makes the column sortable, in the browser. A click sorts ascending, a second one descending, a third removes it.
   sortBy?: (row: Row) => string | number;
@@ -194,17 +195,16 @@ export function DataTable<Row extends RowData>({
         style={{ minWidth: table.getTotalSize() }}
       >
         <colgroup>
-          {table.getAllLeafColumns().map((column) => {
-            // A column with no width of its own takes what the others leave.
-            const sized =
-              widths[column.id] !== undefined || byId.get(column.id)?.width;
-            return (
-              <col
-                key={column.id}
-                style={sized ? { width: column.getSize() } : undefined}
-              />
-            );
-          })}
+          {table.getAllLeafColumns().map((column) => (
+            <col
+              key={column.id}
+              style={
+                byId.get(column.id)!.width === undefined
+                  ? undefined
+                  : { width: column.getSize() }
+              }
+            />
+          ))}
         </colgroup>
         <thead>
           <tr>
@@ -213,8 +213,6 @@ export function DataTable<Row extends RowData>({
               .headers.map((header, index, headers) => {
                 const column = byId.get(header.column.id)!;
                 const last = index === headers.length - 1;
-                const sized =
-                  widths[column.id] !== undefined || column.width !== undefined;
                 const sorted = header.column.getIsSorted();
                 const label = flexRender(
                   header.column.columnDef.header,
@@ -255,14 +253,14 @@ export function DataTable<Row extends RowData>({
                     ) : (
                       label
                     )}
-                    {!column.fixed && (
+                    {!column.fixed && column.width !== undefined && (
                       <div
                         role="separator"
                         aria-orientation="vertical"
                         aria-label={`Cambiar ancho de ${column.header}`}
                         aria-valuemin={MIN_WIDTH}
                         aria-valuemax={MAX_WIDTH}
-                        aria-valuenow={sized ? header.getSize() : undefined}
+                        aria-valuenow={header.getSize()}
                         tabIndex={0}
                         onKeyDown={(event) => resizeWithKey(column.id, event)}
                         onPointerDown={startDrag}
