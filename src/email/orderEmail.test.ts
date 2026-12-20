@@ -75,7 +75,9 @@ test("shows the client's note in the distributor's email and the client's copy, 
     expect(body).toContain("Aclaraciones");
     expect(body).toContain("Si no hay azul,");
   }
-  expect(distributor.html).toContain("Si no hay azul,<br />mandar &lt;b&gt;rojo&lt;/b&gt;");
+  expect(distributor.html).toContain(
+    "Si no hay azul,<br />mandar &lt;b&gt;rojo&lt;/b&gt;",
+  );
   expect(distributor.html).not.toContain("<b>rojo");
   expect(distributor.text).toContain("Si no hay azul,\nmandar <b>rojo</b>");
 
