@@ -29,7 +29,7 @@ const PAN_KEYS: Record<string, Point> = {
 const TAP_SLOP = 12;
 
 const roundButton =
-  "absolute flex size-11 items-center justify-center rounded-full border-2 bg-white text-navy focus-ring disabled:opacity-40";
+  "absolute flex size-11 items-center justify-center rounded-full border-2 bg-white text-navy focus-ring aria-disabled:opacity-40";
 
 // A product photo filling the screen, for touch and keyboard. A native modal dialog: Escape or the close button
 // closes it. The photo zooms up to its own pixels (2x at most) with a pinch, a double tap or the buttons; zoomed, it
@@ -251,26 +251,31 @@ export function ProductPhotoViewer({
           </button>
         </>
       )}
-      <div className="absolute right-4 bottom-4 flex gap-2">
-        <button
-          type="button"
-          aria-label="Alejar"
-          disabled={view.scale <= MIN_SCALE}
-          onClick={() => zoomTo(MIN_SCALE)}
-          className={`${roundButton} static`}
-        >
-          <Minus aria-hidden="true" className="size-5" />
-        </button>
-        <button
-          type="button"
-          aria-label="Acercar"
-          disabled={view.scale >= max}
-          onClick={() => zoomTo(max)}
-          className={`${roundButton} static`}
-        >
-          <Plus aria-hidden="true" className="size-5" />
-        </button>
-      </div>
+      {/* A photo the screen already shows at its own pixels cannot zoom: buttons that never act would look broken.
+          At a limit a button is aria-disabled, not disabled: disabling the focused button would drop the focus out
+          of the dialog, and with it the keys. Its click is then a no-op. */}
+      {max > MIN_SCALE && (
+        <div className="absolute right-4 bottom-4 flex gap-2">
+          <button
+            type="button"
+            aria-label="Alejar"
+            aria-disabled={view.scale <= MIN_SCALE}
+            onClick={() => zoomTo(MIN_SCALE)}
+            className={`${roundButton} static`}
+          >
+            <Minus aria-hidden="true" className="size-5" />
+          </button>
+          <button
+            type="button"
+            aria-label="Acercar"
+            aria-disabled={view.scale >= max}
+            onClick={() => zoomTo(max)}
+            className={`${roundButton} static`}
+          >
+            <Plus aria-hidden="true" className="size-5" />
+          </button>
+        </div>
+      )}
     </dialog>
   );
 }

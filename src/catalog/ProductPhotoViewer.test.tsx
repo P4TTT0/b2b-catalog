@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeAll, expect, test, vi } from "vitest";
 
 import { ProductPhotoViewer } from "./ProductPhotoViewer";
@@ -33,6 +33,11 @@ const renderViewer = (list = urls, onClose = vi.fn()) => {
 };
 
 const dialog = () => screen.getByRole("dialog", { name: "Carpeta" });
+const button = (name: string) =>
+  screen.getByRole<HTMLButtonElement>("button", { name });
+// At a limit a zoom button stays focusable: it is only marked as off.
+const isOff = (name: string) =>
+  button(name).getAttribute("aria-disabled") === "true";
 
 test("it opens as a modal dialog on the starting photo", () => {
   renderViewer();
@@ -72,33 +77,54 @@ test("a single photo has no counter or arrows", () => {
 
 test("zoom in stops at 2x and zoom out at 1x", () => {
   renderViewer();
-  const zoomIn = screen.getByRole<HTMLButtonElement>("button", {
-    name: "Acercar",
-  });
-  const zoomOut = screen.getByRole<HTMLButtonElement>("button", {
-    name: "Alejar",
+
+  expect(isOff("Alejar")).toBe(true);
+  fireEvent.click(button("Acercar"));
+  expect(isOff("Acercar")).toBe(true);
+  expect(isOff("Alejar")).toBe(false);
+  fireEvent.click(button("Alejar"));
+  expect(isOff("Alejar")).toBe(true);
+  expect(isOff("Acercar")).toBe(false);
+});
+
+test("a zoom button at its limit keeps the focus, so the keys still reach the dialog", () => {
+  renderViewer();
+
+  button("Acercar").focus();
+  fireEvent.click(button("Acercar"));
+
+  expect(isOff("Acercar")).toBe(true);
+  expect(button("Acercar").disabled).toBe(false);
+  expect(document.activeElement).toBe(button("Acercar"));
+});
+
+test("a photo the screen already shows at its own pixels has no zoom buttons", async () => {
+  vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockReturnValue(
+    DOMRect.fromRect({ width: 1920, height: 900 }),
+  );
+  renderViewer();
+  const photo = screen.getByRole<HTMLImageElement>("img");
+  Object.defineProperties(photo, {
+    naturalWidth: { value: 1600 },
+    naturalHeight: { value: 900 },
   });
 
-  expect(zoomOut.disabled).toBe(true);
-  fireEvent.click(zoomIn);
-  expect(zoomIn.disabled).toBe(true);
-  expect(zoomOut.disabled).toBe(false);
-  fireEvent.click(zoomOut);
-  expect(zoomOut.disabled).toBe(true);
-  expect(zoomIn.disabled).toBe(false);
+  fireEvent.load(photo);
+
+  await waitFor(() =>
+    expect(screen.queryByRole("button", { name: "Acercar" })).toBeNull(),
+  );
+  expect(screen.queryByRole("button", { name: "Alejar" })).toBeNull();
+  vi.restoreAllMocks();
 });
 
 test("the plus and minus keys zoom", () => {
   renderViewer();
 
   fireEvent.keyDown(dialog(), { key: "+" });
-  expect(
-    screen.getByRole<HTMLButtonElement>("button", { name: "Acercar" }).disabled,
-  ).toBe(true);
+  expect(isOff("Acercar")).toBe(true);
   fireEvent.keyDown(dialog(), { key: "-" });
-  expect(
-    screen.getByRole<HTMLButtonElement>("button", { name: "Alejar" }).disabled,
-  ).toBe(true);
+  expect(isOff("Alejar")).toBe(true);
 });
 
 test("zoomed, the arrow keys move the photo instead of changing it", () => {
@@ -116,10 +142,8 @@ test("zoomed, the arrow keys move the photo instead of changing it", () => {
 test("changing photo resets the zoom", () => {
   renderViewer();
 
-  fireEvent.click(screen.getByRole("button", { name: "Acercar" }));
-  fireEvent.click(screen.getByRole("button", { name: "Foto siguiente" }));
+  fireEvent.click(button("Acercar"));
+  fireEvent.click(button("Foto siguiente"));
 
-  expect(
-    screen.getByRole<HTMLButtonElement>("button", { name: "Alejar" }).disabled,
-  ).toBe(true);
+  expect(isOff("Alejar")).toBe(true);
 });
