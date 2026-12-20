@@ -245,6 +245,8 @@ export type AdminProductDetail = {
   // Null when the product has no price row: there is no sale price to set.
   price: number | null;
   salePrice: number | null;
+  // The last day the offer counts (YYYY-MM-DD); null without a sale price or when it never ends.
+  saleUntil: string | null;
   // In display order, the first is the main one.
   images: { id: string; url: string }[];
   variants: { id: string; name: string; soldOut: boolean }[];
@@ -266,7 +268,11 @@ type DetailRecord = {
   subrubro_code: string | null;
   subrubro_name: string | null;
   category_id: string | null;
-  product_prices: { price: number; sale_price: number | null } | null;
+  product_prices: {
+    price: number;
+    sale_price: number | null;
+    sale_until: string | null;
+  } | null;
   product_images: ImageRecord[];
   variants: {
     id: string;
@@ -313,7 +319,7 @@ export async function getAdminProduct(
   const { data, error } = await client
     .from("products")
     .select(
-      "code, name, display_name, description, min_quantity, step, new_until, sold_out, is_listed, rubro_code, rubro_name, subrubro_code, subrubro_name, category_id, product_prices(price, sale_price), product_images(id, path, position), product_reviews(previous_name), variants(id, name, is_sold_out, position)",
+      "code, name, display_name, description, min_quantity, step, new_until, sold_out, is_listed, rubro_code, rubro_name, subrubro_code, subrubro_name, category_id, product_prices(price, sale_price, sale_until), product_images(id, path, position), product_reviews(previous_name), variants(id, name, is_sold_out, position)",
     )
     .eq("code", code)
     .maybeSingle<DetailRecord>();
@@ -339,6 +345,7 @@ export async function getAdminProduct(
     categoryId: data.category_id,
     price: data.product_prices?.price ?? null,
     salePrice: data.product_prices?.sale_price ?? null,
+    saleUntil: data.product_prices?.sale_until ?? null,
     images: byPosition(data.product_images).map((image) => ({
       id: image.id,
       url: imageUrl(image.path),

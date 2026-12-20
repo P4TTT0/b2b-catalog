@@ -70,7 +70,11 @@ export async function setSoldOut(
 type CurrentProduct = {
   id: string;
   sold_out: boolean;
-  product_prices: { price: number; sale_price: number | null } | null;
+  product_prices: {
+    price: number;
+    sale_price: number | null;
+    sale_until: string | null;
+  } | null;
 };
 
 // The drawer's form: the fields the admin owns. The list price and the name come from Ventas 32 and are not here.
@@ -85,7 +89,7 @@ export async function saveProduct(formData: FormData): Promise<CatalogResult> {
     const supabase = await createSessionClient();
     const { data: current, error: readError } = await supabase
       .from("products")
-      .select("id, sold_out, product_prices(price, sale_price)")
+      .select("id, sold_out, product_prices(price, sale_price, sale_until)")
       .eq("code", code)
       .maybeSingle<CurrentProduct>();
     if (readError) throw readError;
@@ -98,6 +102,10 @@ export async function saveProduct(formData: FormData): Promise<CatalogResult> {
       : "";
     const typedPrice = field(formData, "salePrice").trim();
     const priceChanged = typedPrice !== savedPrice;
+    // An offer without a price has no end date. Compared with what is stored, to write the expiry only when it changed.
+    const typedUntil = typedPrice ? field(formData, "saleUntil").trim() : "";
+    const savedUntil = prices?.sale_until ?? "";
+    const untilChanged = typedUntil !== savedUntil;
 
     const result = validateProduct(
       {
@@ -107,6 +115,7 @@ export async function saveProduct(formData: FormData): Promise<CatalogResult> {
         step: field(formData, "step"),
         salePrice: priceChanged ? typedPrice : "",
         newUntil: field(formData, "newUntil"),
+        saleUntil: typedUntil,
         categoryId: field(formData, "categoryId"),
       },
       { listPrice: prices?.price ?? null },
@@ -118,7 +127,7 @@ export async function saveProduct(formData: FormData): Promise<CatalogResult> {
 
     // One database function writes the fields, the sold-out state and the sale price, so a failing write undoes the
     // others. The flag and the variants move together there. A product with variants sends no flag: its variants
-    // decide, and they are saved on their own. Only a changed flag or price is sent.
+    // decide, and they are saved on their own. Only a changed flag, price or offer end is sent.
     const flag = field(formData, "soldOut");
     const soldOut = flag === "true";
     const { data: saved, error } = await supabase.rpc("save_product", {
@@ -132,6 +141,8 @@ export async function saveProduct(formData: FormData): Promise<CatalogResult> {
       p_sold_out: flag !== "" && soldOut !== current.sold_out ? soldOut : null,
       p_set_sale_price: priceChanged,
       p_sale_price: priceChanged ? product.salePrice : null,
+      p_set_sale_until: untilChanged,
+      p_sale_until: untilChanged ? product.saleUntil : null,
     });
     if (error) throw error;
     // RLS hides the row from a non-admin without raising, so false means nothing was saved.

@@ -49,7 +49,7 @@ B2B wholesale librería catalog (school and office supplies) for Distribuidora L
 - Photos of a product: add, reorder and delete. The initial photo load is not a panel feature: it is done agentically from the devs' machine, matched by product code.
 - Edit a single product, manage categories.
   - Ventas 32 owns the product code, name, rubro and subrubro (read-only information on each product), visibility and list price: the panel shows them but the database refuses to write them.
-  - The admin owns the name shown on the site, description, minimum quantity and step, sold out, the "new" date, sale price, photos, variants, the category tree (free to create, rename, reorder and delete) and the category of each product, set directly (a top-level category or a subcategory). A product shows on the site only when it is listed in Ventas 32 and has a category.
+  - The admin owns the name shown on the site, description, minimum quantity and step, sold out, the "new" date, sale price and its end date, photos, variants, the category tree (free to create, rename, reorder and delete) and the category of each product, set directly (a top-level category or a subcategory). A product shows on the site only when it is listed in Ventas 32 and has a category.
 - Approve or block clients.
 - Editable "Novedades" and "Ofertas" on the home page.
 
