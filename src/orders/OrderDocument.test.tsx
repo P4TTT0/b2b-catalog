@@ -77,6 +77,18 @@ test("shows the totals and links to the order note PDF in a new tab", () => {
   expect(link.getAttribute("target")).toBe("_blank");
 });
 
+test("shows the client's note, and no section without one", () => {
+  const { unmount } = render(
+    <OrderDocument order={{ ...order, note: "Si no hay azul, mandar rojo" }} />,
+  );
+  const section = screen.getByRole("region", { name: "Aclaraciones" });
+  expect(section.textContent).toContain("Si no hay azul, mandar rojo");
+  unmount();
+
+  render(<OrderDocument order={order} />);
+  expect(screen.queryByRole("region", { name: "Aclaraciones" })).toBeNull();
+});
+
 test("a button goes back to the home page", () => {
   render(<OrderDocument order={order} />);
 

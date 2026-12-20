@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useOptimistic } from "react";
+import { useOptimistic, useState } from "react";
 
 import { buttonClasses } from "@/ui/Button";
 import { Bone, LoadingStatus, TextBone } from "@/ui/Skeleton";
@@ -48,6 +48,7 @@ export function CartView({
 }) {
   const [lines, change] = useOptimistic(saved, applyChange);
   const { error, run } = useCartAction();
+  const [note, setNote] = useState("");
   const save = (next: Change, action: () => Promise<CartActionResult>) =>
     run(() => {
       change(next);
@@ -110,6 +111,8 @@ export function CartView({
             totals={cartTotals(lines)}
             minOrderNet={minOrderNet}
             hasSoldOut={lines.some((line) => line.soldOut)}
+            note={note}
+            onNoteChange={setNote}
           />
         </div>
       )}

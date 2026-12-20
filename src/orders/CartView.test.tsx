@@ -265,6 +265,30 @@ test("Enviar pedido sends the order and goes to it, or says why it could not", a
   await screen.findByText("Sin suerte.");
 });
 
+test("Aclaraciones is optional, stops at 500 characters and travels with the order", async () => {
+  render(<CartView minOrderNet={0} lines={[line({ quantity: 300 })]} />);
+  const field = screen.getByLabelText(/Aclaraciones/);
+  expect(field.getAttribute("maxlength")).toBe("500");
+
+  fireEvent.click(screen.getByRole("button", { name: /Enviar pedido/ }));
+  await waitFor(() => expect(actions.sendOrder).toHaveBeenCalledWith(""));
+
+  fireEvent.change(field, { target: { value: "Si no hay azul, mandar rojo" } });
+  fireEvent.click(screen.getByRole("button", { name: /Enviar pedido/ }));
+  await waitFor(() =>
+    expect(actions.sendOrder).toHaveBeenLastCalledWith(
+      "Si no hay azul, mandar rojo",
+    ),
+  );
+});
+
+test("Aclaraciones sits in the summary, always in sight", () => {
+  render(<CartView minOrderNet={0} lines={[line({ quantity: 300 })]} />);
+  expect(
+    within(screen.getByRole("complementary")).getByLabelText(/Aclaraciones/),
+  ).toBeTruthy();
+});
+
 test("a refused order reloads the page, so a minimum the admin just required shows", async () => {
   actions.sendOrder.mockResolvedValue({ ok: false, message: "No llega." });
   render(<CartView minOrderNet={0} lines={[line({ quantity: 300 })]} />);

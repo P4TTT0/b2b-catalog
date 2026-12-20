@@ -26,11 +26,14 @@ export type Order = {
   };
   // By code, the order the distributor picks them in.
   lines: OrderLine[];
+  // What the client asked for in the cart, in their words; none when they wrote nothing.
+  note?: string;
 };
 
 type OrderRow = {
   id: string;
   created_at: string;
+  note: string | null;
   client: {
     business_name: string;
     store_name: string;
@@ -61,7 +64,7 @@ export async function getOrder(id: string): Promise<Order | null> {
   const { data, error } = await supabase
     .from("orders")
     .select(
-      "id, created_at, client:clients(business_name, store_name, contact_name, phone, tax_id, address, city, postal_code), order_items(product_code, product_name, variant_name, quantity, unit_price)",
+      "id, created_at, note, client:clients(business_name, store_name, contact_name, phone, tax_id, address, city, postal_code), order_items(product_code, product_name, variant_name, quantity, unit_price)",
     )
     .eq("id", id)
     .order("product_code", { referencedTable: "order_items" })
@@ -74,6 +77,7 @@ export async function getOrder(id: string): Promise<Order | null> {
   return {
     id: data.id,
     sentAt: data.created_at,
+    note: data.note ?? undefined,
     client: {
       businessName: client.business_name,
       storeName: client.store_name,
