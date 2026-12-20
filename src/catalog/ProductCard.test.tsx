@@ -126,6 +126,15 @@ test("the card does not show the internal code", () => {
   expect(text(container)).not.toContain("A-100");
 });
 
+test("a product with variants links to its page to choose one", () => {
+  render(<ProductCard product={{ ...product, hasVariants: true }} />);
+
+  const link = screen.getByRole("link", {
+    name: "Elegí una variante: Cuaderno tapa dura",
+  });
+  expect(link.getAttribute("href")).toBe("/productos/a-100");
+});
+
 test("a sold out product has a disabled Agotado button", () => {
   render(<ProductCard product={{ ...product, soldOut: true }} />);
 

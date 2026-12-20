@@ -149,7 +149,7 @@ function PriceAndAction({
           href={href}
           className={`${buttonClasses("secondary")} relative z-10`}
         >
-          Elegí el color
+          Elegí una variante<span className="sr-only">: {name}</span>
         </Link>
       ) : (
         <CardAddToCart
