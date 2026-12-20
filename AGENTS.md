@@ -13,7 +13,7 @@ In production: the store, the cart and orders, and the admin panel are live. Wha
 **Every merge to `main` deploys to production** (`.github/workflows/deploy.yml`), against the production database. So:
 
 - Every migration is compatible with the code already deployed and with the existing data (see the resilience rules in [docs/DATABASE.md](docs/DATABASE.md#resilience-rules)).
-- Apply the migration to production before merging: `pnpm supabase db push --linked`. The workflow does not run migrations.
+- Apply the migration to production only after the approval and a green CI, right before merging: `pnpm supabase db push --linked`. Earlier, a change asked in review could no longer reach production. The workflow does not run migrations.
 - The PR says so at the top of its description.
 
 ## The product in one minute

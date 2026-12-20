@@ -61,7 +61,7 @@ Configure it in the repository settings, under Secrets and variables › Actions
 
 The job is skipped while either variable is unset. The app's environment variables live in Vercel and `vercel pull` brings them.
 
-- **Migrations are not deployed by the workflow.** Before merging a PR whose code needs a new migration, push it to production with `pnpm supabase db push --linked` against the production project.
+- **Migrations are not deployed by the workflow.** After the approval and a green CI, right before merging a PR whose code needs a new migration, push it to production with `pnpm supabase db push --linked` against the production project.
 - **Redeploy** without a new commit with Actions › Deploy › Run workflow, from `main` (other branches are skipped).
 - **Rollback** with Instant Rollback in the Vercel dashboard.
 
