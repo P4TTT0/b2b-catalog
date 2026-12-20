@@ -4,10 +4,13 @@ import { expect, test, vi } from "vitest";
 import { ActionHintProvider } from "@/ui/ActionHint";
 
 import { CatalogLoadingProvider } from "./CatalogLoading";
+import { getAdminProduct, getCatalogPage } from "./adminProducts";
 import { CatalogPanel } from "./CatalogPanel";
 
+vi.mock("next/headers", () => ({
+  cookies: async () => ({ get: () => undefined }),
+}));
 vi.mock("./adminProducts", () => ({
-  CATALOG_PAGE_SIZE: 25,
   getAdminProduct: vi.fn(),
   getCatalogPage: vi.fn(async () => ({
     rows: [],
@@ -31,7 +34,8 @@ vi.mock("./categorias/adminCategories", () => ({
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn() }) }));
 vi.mock("./CatalogToolbar", () => ({ CatalogToolbar: () => null }));
 vi.mock("./ProductTable", () => ({ ProductTable: () => null }));
-vi.mock("./ProductPanel", () => ({ ProductPanel: () => null }));
+const panel = vi.hoisted(() => vi.fn((props: unknown) => (void props, null)));
+vi.mock("./ProductPanel", () => ({ ProductPanel: panel }));
 
 test("the unlisted pill is just 'No listados', and a hint says what it means", async () => {
   render(
@@ -83,4 +87,72 @@ test("the active unlisted pill looks like any active pill and adds no text under
   expect(pill.className).toContain("bg-navy");
   expect(pill.className).not.toContain("border-dashed");
   expect(screen.queryByText(/El sistema de gestión no lista/)).toBeNull();
+});
+
+const counts = {
+  visible: 20,
+  "sin-foto": 0,
+  revisar: 0,
+  agotados: 0,
+  oferta: 0,
+  "sin-categoria": 0,
+  unlisted: 0,
+};
+
+// A page of three products with the products around it on the neighbouring pages.
+async function openProduct(
+  code: string,
+  page: number,
+  edges: { before?: string; after?: string },
+) {
+  vi.mocked(getCatalogPage).mockResolvedValueOnce({
+    rows: ["A", "B", "C"].map((c) => ({ code: c })),
+    before: edges.before ? { code: edges.before } : undefined,
+    after: edges.after ? { code: edges.after } : undefined,
+    total: 20,
+    categories: [],
+    counts,
+  } as never);
+  vi.mocked(getAdminProduct).mockResolvedValueOnce({ code } as never);
+  panel.mockClear();
+  render(
+    <CatalogLoadingProvider>
+      <ActionHintProvider>
+        {await CatalogPanel({
+          searchParams: Promise.resolve({
+            pagina: String(page),
+            producto: code,
+          }),
+        })}
+      </ActionHintProvider>
+    </CatalogLoadingProvider>,
+  );
+  return (panel.mock.calls[0]![0] as { neighbours: unknown }).neighbours;
+}
+
+test("inside a page the arrows go to the next and previous rows of the same page", async () => {
+  expect(await openProduct("B", 2, { before: "Z", after: "D" })).toEqual({
+    previousHref: "/admin/catalogo?pagina=2&producto=A",
+    nextHref: "/admin/catalogo?pagina=2&producto=C",
+  });
+});
+
+test("the first row of a page goes back to the last product of the page before, and the last forward to the next page", async () => {
+  expect(await openProduct("A", 2, { before: "Z", after: "D" })).toMatchObject({
+    previousHref: "/admin/catalogo?producto=Z",
+  });
+  expect(await openProduct("C", 2, { before: "Z", after: "D" })).toMatchObject({
+    nextHref: "/admin/catalogo?pagina=3&producto=D",
+  });
+});
+
+test("the very first and the very last product have no arrow in that direction", async () => {
+  expect(await openProduct("A", 1, { after: "D" })).toEqual({
+    previousHref: undefined,
+    nextHref: "/admin/catalogo?producto=B",
+  });
+  expect(await openProduct("C", 7, { before: "Z" })).toEqual({
+    previousHref: "/admin/catalogo?pagina=7&producto=B",
+    nextHref: undefined,
+  });
 });

@@ -10,7 +10,6 @@ import { searchWords } from "@/catalog/search";
 import { mostCommon } from "./mostCommon";
 import { FILTERS, type CatalogFilter, type CatalogQuery } from "./catalogQuery";
 
-export const CATALOG_PAGE_SIZE = 50;
 const SEARCH_HEADER = "x-catalog-search";
 
 export type AdminProductRow = {
@@ -107,6 +106,10 @@ export type CatalogCounts = Record<
 
 export type CatalogPage = {
   rows: AdminProductRow[];
+  // The product just before the first row of the page and the one just after the last, if any: the drawer's arrows
+  // cross the page with them.
+  before?: { code: string };
+  after?: { code: string };
   // The rows of the current view, all pages.
   total: number;
   counts: CatalogCounts;
@@ -146,18 +149,31 @@ export async function getCatalogPage(
   const ids = query.category ? scopeOf(tree, query.category)?.ids : undefined;
   const today = argentinaToday();
 
-  const from = (query.page - 1) * CATALOG_PAGE_SIZE;
+  const { order } = query;
+  const from = (query.page - 1) * query.pageSize;
+  // One more row on each side, only to know the neighbours of the first and the last.
+  const start = Math.max(0, from - 1);
   let list = narrowed(
     base(client, ids, query.q, rowColumns, false),
     query.filter,
     query.unlisted,
     today,
   );
-  if (query.q) list = list.order("match_rank");
+  // A column the admin chose replaces the match rank; products without a price go last either way.
+  if (order?.column === "price") {
+    list = list.order("product_prices(price)", {
+      ascending: !order.descending,
+      nullsFirst: false,
+    });
+  } else if (!order && query.q) {
+    list = list.order("match_rank");
+  }
   const listing = list
-    .order("shown_name")
+    .order("shown_name", {
+      ascending: order?.column !== "name" || !order.descending,
+    })
     .order("code")
-    .range(from, from + CATALOG_PAGE_SIZE - 1)
+    .range(start, from + query.pageSize)
     .overrideTypes<RowRecord[], { merge: false }>();
 
   const count = (filter: CatalogFilter | undefined, unlisted = false) =>
@@ -186,8 +202,15 @@ export async function getCatalogPage(
       FILTERS.map((filter, index) => [filter, byFilter[index].count ?? 0]),
     ),
   } as CatalogCounts;
+  // The page window is [from, from + size): what lies outside it is the neighbours.
+  const fetched = page.error ? [] : page.data;
+  const window = fetched.slice(from - start, from - start + query.pageSize);
+  const before = from > 0 ? fetched[0] : undefined;
+  const after = fetched[from - start + query.pageSize];
   return {
-    rows: page.error ? [] : page.data.map((row) => toRow(row, today)),
+    rows: window.map((row) => toRow(row, today)),
+    before: window.length > 0 ? before : undefined,
+    after,
     total: query.unlisted ? counts.unlisted : counts[query.filter ?? "visible"],
     counts,
     categories: tree.flatMap((node) => [

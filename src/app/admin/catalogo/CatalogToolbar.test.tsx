@@ -14,7 +14,13 @@ const categories: { slug: string; name: string; depth: 0 | 1 }[] = [
 ];
 
 function renderToolbar(over: Partial<CatalogQuery> = {}) {
-  const query: CatalogQuery = { unlisted: false, page: 3, ...over };
+  const query: CatalogQuery = {
+    unlisted: false,
+    page: 3,
+    pageSize: 5,
+    preferredPageSize: 5,
+    ...over,
+  };
   return render(
     <CatalogLoadingProvider>
       <CatalogToolbar query={query} categories={categories} />

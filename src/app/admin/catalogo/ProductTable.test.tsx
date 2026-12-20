@@ -1,10 +1,11 @@
-import { act, fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { beforeAll, beforeEach, expect, test, vi } from "vitest";
 
 import { assignCategory, markSoldOut, setSoldOut } from "./actions";
 import { CatalogLoadingProvider } from "./CatalogLoading";
 import type { AdminProductRow } from "./adminProducts";
 import { uploadPhotos } from "./photoUpload";
+import type { CatalogQuery } from "./catalogQuery";
 import { ProductTable } from "./ProductTable";
 import { ResultToaster } from "@/ui/ResultToast";
 
@@ -15,7 +16,9 @@ vi.mock("./actions", () => ({
 }));
 vi.mock("./photoUpload", () => ({ uploadPhotos: vi.fn() }));
 const push = vi.hoisted(() => vi.fn());
-vi.mock("next/navigation", () => ({ useRouter: () => ({ push }) }));
+vi.mock("next/navigation", () => ({
+  useRouter: () => ({ push }),
+}));
 
 const row = (code: string, over: Partial<AdminProductRow> = {}) => ({
   code,
@@ -39,6 +42,12 @@ const categories = [
   { id: "c-escritura", name: "Escritura", parent: null },
   { id: "c-biromes", name: "Biromes", parent: "Escritura" },
 ];
+const query: CatalogQuery = {
+  unlisted: false,
+  page: 1,
+  pageSize: 5,
+  preferredPageSize: 5,
+};
 const hrefs = Object.fromEntries(
   rows.map((r) => [r.code, `/admin/catalogo?producto=${r.code}`]),
 );
@@ -49,6 +58,7 @@ function renderTable(readOnly = false) {
       <>
         <ResultToaster />
         <ProductTable
+          query={query}
           rows={rows}
           hrefs={hrefs}
           readOnly={readOnly}
@@ -186,6 +196,7 @@ test("the selection starts over when the page's view changes", () => {
   const view = (key: string) => (
     <CatalogLoadingProvider>
       <ProductTable
+        query={query}
         key={key}
         rows={rows}
         hrefs={hrefs}
@@ -277,6 +288,7 @@ test("an empty page says so and suggests what to do", () => {
   render(
     <CatalogLoadingProvider>
       <ProductTable
+        query={query}
         rows={[]}
         hrefs={{}}
         readOnly={false}
@@ -313,6 +325,7 @@ test("the chips sit on the same line as the name", () => {
   render(
     <CatalogLoadingProvider>
       <ProductTable
+        query={query}
         rows={[row("A1", { forReview: true, onSale: true })]}
         hrefs={hrefs}
         readOnly={false}
@@ -348,6 +361,7 @@ test("the thumbnail opens the product's photos without opening its panel", () =>
   render(
     <CatalogLoadingProvider>
       <ProductTable
+        query={query}
         rows={[row("A1", { photoUrls: ["/a.jpg", "/b.jpg"] })]}
         hrefs={hrefs}
         readOnly={false}
@@ -380,6 +394,7 @@ test("a product on sale shows its list price struck through above the sale price
   render(
     <CatalogLoadingProvider>
       <ProductTable
+        query={query}
         rows={[row("S1", { price: 1000, salePrice: 850, onSale: true })]}
         hrefs={{ S1: "/admin/catalogo?producto=S1" }}
         readOnly={false}
@@ -397,6 +412,7 @@ test("the meta line names the category, with its parent for a subcategory, or fl
   render(
     <CatalogLoadingProvider>
       <ProductTable
+        query={query}
         rows={[
           row("A1"),
           row("B2", { categoryId: "c-escritura" }),
@@ -421,6 +437,7 @@ test("a product that leaves the list is no longer selected", async () => {
   const view = (list: typeof rows) => (
     <CatalogLoadingProvider>
       <ProductTable
+        query={query}
         rows={list}
         hrefs={hrefs}
         readOnly={false}
@@ -441,4 +458,45 @@ test("a product that leaves the list is no longer selected", async () => {
     fireEvent.click(screen.getByRole("button", { name: "Marcar agotados" })),
   );
   expect(markSoldOut).toHaveBeenCalledWith(["A1", "C3"]);
+});
+
+test("a sortable header goes to the view sorted by it, from the first page, and shows the current sort", () => {
+  render(
+    <CatalogLoadingProvider>
+      <ProductTable
+        query={{
+          ...query,
+          q: "bic",
+          page: 3,
+          order: { column: "price", descending: false },
+        }}
+        rows={rows}
+        hrefs={hrefs}
+        readOnly={false}
+        categories={categories}
+      />
+    </CatalogLoadingProvider>,
+  );
+  const name = screen.getByRole("columnheader", { name: "Producto" });
+  const price = screen.getByRole("columnheader", { name: "Precio" });
+  expect(price.getAttribute("aria-sort")).toBe("ascending");
+  expect(name.getAttribute("aria-sort")).toBe("none");
+
+  fireEvent.click(within(name).getByRole("button"));
+  expect(push).toHaveBeenLastCalledWith("/admin/catalogo?q=bic&orden=name", {
+    scroll: false,
+  });
+  fireEvent.click(within(price).getByRole("button"));
+  expect(push).toHaveBeenLastCalledWith("/admin/catalogo?q=bic&orden=-price", {
+    scroll: false,
+  });
+});
+
+test("the read only rows have no hover tint or click", () => {
+  renderTable(true);
+
+  const row = screen.getAllByRole("row")[1]!;
+  expect(row.className).not.toContain("hover:");
+  fireEvent.click(row);
+  expect(push).not.toHaveBeenCalled();
 });
