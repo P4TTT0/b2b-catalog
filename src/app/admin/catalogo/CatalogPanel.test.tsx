@@ -18,6 +18,7 @@ vi.mock("./adminProducts", () => ({
       "sin-foto": 0,
       revisar: 0,
       agotados: 0,
+      novedades: 4,
       oferta: 0,
       "sin-categoria": 0,
       unlisted: 7,
@@ -50,6 +51,20 @@ test("the unlisted pill is just 'No listados', and a hint says what it means", a
   expect(tooltip.textContent).toBe(
     "Productos marcados como no listados en el sistema de gestión. No se ven en la tienda.",
   );
+});
+
+test("the Novedades pill shows how many products are new and opens their view", async () => {
+  render(
+    <CatalogLoadingProvider>
+      <ActionHintProvider>
+        {await CatalogPanel({ searchParams: Promise.resolve({}) })}
+      </ActionHintProvider>
+    </CatalogLoadingProvider>,
+  );
+
+  const pill = screen.getByRole("link", { name: /Novedades/ });
+  expect(pill.textContent).toBe("Novedades4");
+  expect(pill.getAttribute("href")).toBe("/admin/catalogo?filtro=novedades");
 });
 
 test("the active unlisted pill looks like any active pill and adds no text under the list", async () => {
