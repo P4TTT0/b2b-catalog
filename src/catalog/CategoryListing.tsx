@@ -167,7 +167,7 @@ export function CategoryListing({
                         <>
                           , o{" "}
                           <ListingLink
-                            changes={{ slug: undefined }}
+                            changes={{ slug: null }}
                             className={linkClasses}
                           >
                             buscá en todo el catálogo

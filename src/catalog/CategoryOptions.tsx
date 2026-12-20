@@ -4,7 +4,7 @@ import { createElement, type ReactNode } from "react";
 import type { CategoryNode } from "./categories";
 import { scopeOf } from "./categoryTree";
 import { accentStyle, categoryIcon } from "./categoryStyle";
-import type { ListingFilters } from "./listingQuery";
+import type { ListingChanges } from "./listingQuery";
 import { ListingLink } from "./ListingNavigation";
 
 // "page" is the option shown; "ancestor" is a category whose subcategory is shown.
@@ -19,7 +19,7 @@ function Choice({
   className,
   children,
 }: {
-  onSelect?: (changes: Partial<ListingFilters>) => void;
+  onSelect?: (changes: ListingChanges) => void;
   slug?: string;
   current: Current;
   className: string;
@@ -30,14 +30,14 @@ function Choice({
     <button
       type="button"
       aria-pressed={current === "page"}
-      onClick={() => onSelect({ slug })}
+      onClick={() => onSelect({ slug: slug ?? null })}
       className={`${classes} w-full text-left`}
     >
       {children}
     </button>
   ) : (
     <ListingLink
-      changes={{ slug }}
+      changes={{ slug: slug ?? null }}
       aria-current={current === "page" ? "page" : current ? "true" : undefined}
       className={classes}
     >
@@ -59,7 +59,7 @@ export function CategoryOptions({
 }: {
   categories: CategoryNode[];
   slug?: string;
-  onSelect?: (changes: Partial<ListingFilters>) => void;
+  onSelect?: (changes: ListingChanges) => void;
 }) {
   const currentCategory = slug
     ? scopeOf(categories, slug)?.category
