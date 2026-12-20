@@ -13,8 +13,9 @@ export default function AdminCatalogPage({
 }: PageProps<"/admin/catalogo">) {
   return (
     <Suspense fallback={<CatalogSkeleton />}>
-      <RequireAdmin />
-      <CatalogPanel searchParams={searchParams} />
+      <RequireAdmin>
+        <CatalogPanel searchParams={searchParams} />
+      </RequireAdmin>
     </Suspense>
   );
 }
