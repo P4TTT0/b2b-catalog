@@ -12,6 +12,7 @@ export type ClientSummary = {
   kind: "client";
   // Lines, as the header badge counts them.
   cart: { products: number; net: number; total: number };
+  // 0 when the admin does not require the minimum from this client.
   minOrderNet: number;
   lastOrder: OrderSummary | null;
 };
@@ -34,12 +35,14 @@ export async function getAccountSummary(): Promise<
   const viewer = await getViewer();
   if (viewer.kind === "admin") return getAdminSummary();
   if (viewer.kind === "user" && viewer.client?.status === "approved") {
-    return getClientSummary();
+    return getClientSummary(viewer.client.minimumRequired);
   }
   return null;
 }
 
-async function getClientSummary(): Promise<ClientSummary> {
+async function getClientSummary(
+  minimumRequired: boolean,
+): Promise<ClientSummary> {
   const [lines, orders, settings] = await Promise.all([
     getCart(),
     getOrderList({ page: 1 }),
@@ -49,7 +52,7 @@ async function getClientSummary(): Promise<ClientSummary> {
   return {
     kind: "client",
     cart: { products: lines.length, net, total },
-    minOrderNet: settings.minOrderNet,
+    minOrderNet: minimumRequired ? settings.minOrderNet : 0,
     lastOrder: orders.orders[0] ?? null,
   };
 }

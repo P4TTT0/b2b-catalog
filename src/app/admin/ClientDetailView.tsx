@@ -10,6 +10,7 @@ import { getClientDetail, type ClientDetail } from "./adminClients";
 import { BlockButton } from "./BlockButton";
 import { ClientActionButton } from "./ClientActionButton";
 import { formatDateTime } from "./formatDateTime";
+import { MinimumSwitch } from "./MinimumSwitch";
 
 const statusPill: Record<
   ClientDetail["status"],
@@ -147,6 +148,20 @@ export async function ClientDetailView({
                   : "Pendiente",
               ],
               ["Última actualización", formatDateTime(client.updatedAt)],
+            ]}
+          />
+          <Group
+            title="Pedidos"
+            rows={[
+              [
+                "Monto mínimo",
+                <MinimumSwitch
+                  key="minimum"
+                  clientId={client.id}
+                  clientName={client.storeName}
+                  required={client.minimumRequired}
+                />,
+              ],
             ]}
           />
         </div>

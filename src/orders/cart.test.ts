@@ -33,7 +33,11 @@ beforeEach(() => {
   mocks.result = { count: 3, error: null };
   mocks.viewer = {
     kind: "user",
-    client: { status: "approved", businessName: "Librería Sol" },
+    client: {
+      status: "approved",
+      businessName: "Librería Sol",
+      minimumRequired: false,
+    },
   };
   mocks.rows = { data: [], error: null };
 });
@@ -54,7 +58,14 @@ test.each<[string, Viewer]>([
   ["an admin", { kind: "admin" }],
   [
     "a pending client",
-    { kind: "user", client: { status: "pending", businessName: "Sol" } },
+    {
+      kind: "user",
+      client: {
+        status: "pending",
+        businessName: "Sol",
+        minimumRequired: false,
+      },
+    },
   ],
 ])("%s has an empty snapshot and nothing is queried", async (_, viewer) => {
   mocks.viewer = viewer;

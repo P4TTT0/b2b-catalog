@@ -92,13 +92,13 @@ describe("getViewer", () => {
     "maps a %s client",
     async (status) => {
       supabase.maybeSingle.mockResolvedValue({
-        data: { status, business_name: "Librería" },
+        data: { status, business_name: "Librería", minimum_required: true },
         error: null,
       });
 
       expect(await getViewer()).toEqual({
         kind: "user",
-        client: { status, businessName: "Librería" },
+        client: { status, businessName: "Librería", minimumRequired: true },
       });
     },
   );
@@ -116,7 +116,7 @@ describe("getViewer", () => {
 describe("canSeePrices", () => {
   const user = (status: "pending" | "approved" | "blocked"): Viewer => ({
     kind: "user",
-    client: { status, businessName: "x" },
+    client: { status, businessName: "x", minimumRequired: false },
   });
 
   it("is true only for an approved client", () => {

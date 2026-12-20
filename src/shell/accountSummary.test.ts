@@ -50,9 +50,12 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-const client = (status: "pending" | "approved" | "blocked"): Viewer => ({
+const client = (
+  status: "pending" | "approved" | "blocked",
+  minimumRequired = true,
+): Viewer => ({
   kind: "user",
-  client: { status, businessName: "Librería Sol" },
+  client: { status, businessName: "Librería Sol", minimumRequired },
 });
 
 test.each<[string, Viewer]>([
@@ -76,6 +79,15 @@ test("an approved client gets the order being built against the minimum", async 
     cart: { products: 3, net: 98400, total: 119064 },
     minOrderNet: 130000,
     lastOrder: null,
+  });
+});
+
+test("a client without a required minimum gets none", async () => {
+  mocks.viewer = client("approved", false);
+
+  expect(await getAccountSummary()).toMatchObject({
+    kind: "client",
+    minOrderNet: 0,
   });
 });
 

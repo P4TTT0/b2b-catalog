@@ -4,7 +4,12 @@ import type { Viewer } from "@/auth/viewer";
 
 import { approvalEmail } from "@/email/approvalEmail";
 
-import { approveClient, blockClient, unblockClient } from "./actions";
+import {
+  approveClient,
+  blockClient,
+  setMinimumRequired,
+  unblockClient,
+} from "./actions";
 
 const mocks = vi.hoisted(() => ({
   viewer: { kind: "admin" } as Viewer,
@@ -73,7 +78,10 @@ test.each([
 
 test.each<Viewer>([
   { kind: "guest" },
-  { kind: "user", client: { status: "approved", businessName: "x" } },
+  {
+    kind: "user",
+    client: { status: "approved", businessName: "x", minimumRequired: false },
+  },
 ])(
   "anyone who is not an admin is rejected without calling the database (%o)",
   async (viewer) => {
@@ -201,4 +209,40 @@ test("a failure reading the client's email keeps the approval and warns the admi
       "Librería Sol quedó desbloqueado, pero no pudimos enviarle el email de aviso.",
   });
   expect(mocks.sendEmail).not.toHaveBeenCalled();
+});
+
+test.each([
+  [true, "Ahora tiene que llegar al monto mínimo para enviar pedidos."],
+  [false, "Ahora puede enviar pedidos de cualquier monto."],
+])(
+  "an admin sets the minimum order required to %s",
+  async (required, message) => {
+    expect(await setMinimumRequired(ID, required)).toEqual({
+      ok: true,
+      message,
+    });
+    expect(mocks.rpc).toHaveBeenCalledWith("set_client_minimum_required", {
+      p_client_id: ID,
+      p_required: required,
+    });
+  },
+);
+
+test("anyone who is not an admin cannot set the minimum order", async () => {
+  mocks.viewer = {
+    kind: "user",
+    client: { status: "approved", businessName: "x", minimumRequired: false },
+  };
+
+  expect((await setMinimumRequired(ID, false)).ok).toBe(false);
+  expect(mocks.rpc).not.toHaveBeenCalled();
+});
+
+test("an unknown client is reported as not found", async () => {
+  mocks.rpc.mockResolvedValue({ error: { code: "P0002", status: 400 } });
+
+  expect(await setMinimumRequired(ID, true)).toEqual({
+    ok: false,
+    message: "No encontramos ese comercio.",
+  });
 });

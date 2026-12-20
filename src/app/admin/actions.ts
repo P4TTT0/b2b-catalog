@@ -111,3 +111,34 @@ export async function blockClient(clientId: string) {
 export async function unblockClient(clientId: string) {
   return setClientStatus(clientId, "approved", "quedó desbloqueado");
 }
+
+export async function setMinimumRequired(
+  clientId: string,
+  required: boolean,
+): Promise<ClientActionResult> {
+  const viewer = await getViewer();
+  if (viewer.kind !== "admin") return { ok: false, message: NOT_ALLOWED };
+
+  try {
+    const supabase = await createSessionClient();
+    const { error } = await supabase.rpc("set_client_minimum_required", {
+      p_client_id: clientId,
+      p_required: required,
+    });
+    if (error) throw error;
+    revalidatePath("/admin", "layout");
+    return {
+      ok: true,
+      message: required
+        ? "Ahora tiene que llegar al monto mínimo para enviar pedidos."
+        : "Ahora puede enviar pedidos de cualquier monto.",
+    };
+  } catch (error) {
+    const details = errorDetails(error);
+    console.error("Could not change the minimum order", details);
+    return {
+      ok: false,
+      message: details.code === "P0002" ? NOT_FOUND : FAILED,
+    };
+  }
+}

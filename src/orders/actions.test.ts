@@ -6,7 +6,11 @@ import { addToCart, clearCart, removeLine, setLineQuantity } from "./actions";
 
 const approved: Viewer = {
   kind: "user",
-  client: { status: "approved", businessName: "Librería Sol" },
+  client: {
+    status: "approved",
+    businessName: "Librería Sol",
+    minimumRequired: false,
+  },
 };
 
 const mocks = vi.hoisted(() => ({
@@ -106,11 +110,25 @@ test.each<[string, Viewer]>([
   ["an admin", { kind: "admin" }],
   [
     "a pending client",
-    { kind: "user", client: { status: "pending", businessName: "Sol" } },
+    {
+      kind: "user",
+      client: {
+        status: "pending",
+        businessName: "Sol",
+        minimumRequired: false,
+      },
+    },
   ],
   [
     "a blocked client",
-    { kind: "user", client: { status: "blocked", businessName: "Sol" } },
+    {
+      kind: "user",
+      client: {
+        status: "blocked",
+        businessName: "Sol",
+        minimumRequired: false,
+      },
+    },
   ],
   ["a user without a client row", { kind: "user", client: null }],
 ])("%s cannot touch a cart", async (_, viewer) => {

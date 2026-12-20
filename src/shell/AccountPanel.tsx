@@ -222,23 +222,32 @@ function CurrentOrder({
           {cart.products === 1 ? "producto" : "productos"}
         </span>
       </p>
-      <div
-        aria-hidden="true"
-        className="h-2.5 overflow-hidden rounded-full border-2 bg-white"
-      >
-        <div className="h-full bg-celeste" style={{ width: `${reached}%` }} />
-      </div>
-      <p className={cardDetailClasses}>
-        {missing > 0 ? (
-          <>
-            Te faltan{" "}
-            <strong className="text-navy">{formatPrice(missing)} + IVA</strong>{" "}
-            para el pedido mínimo.
-          </>
-        ) : (
-          "Ya llegaste al pedido mínimo."
-        )}
-      </p>
+      {minOrderNet > 0 && (
+        <>
+          <div
+            aria-hidden="true"
+            className="h-2.5 overflow-hidden rounded-full border-2 bg-white"
+          >
+            <div
+              className="h-full bg-celeste"
+              style={{ width: `${reached}%` }}
+            />
+          </div>
+          <p className={cardDetailClasses}>
+            {missing > 0 ? (
+              <>
+                Te faltan{" "}
+                <strong className="text-navy">
+                  {formatPrice(missing)} + IVA
+                </strong>{" "}
+                para el pedido mínimo.
+              </>
+            ) : (
+              "Ya llegaste al pedido mínimo."
+            )}
+          </p>
+        </>
+      )}
       <Link href="/pedido" onClick={close} className={cardActionClasses}>
         Ir al carrito
       </Link>

@@ -37,7 +37,11 @@ vi.mock("@/ui/ContactLink", () => ({
 const guest: Viewer = { kind: "guest" };
 const user = (status: "pending" | "approved" | "blocked"): Viewer => ({
   kind: "user",
-  client: { status, businessName: "Librería San Martín" },
+  client: {
+    status,
+    businessName: "Librería San Martín",
+    minimumRequired: false,
+  },
 });
 const unlinked: Viewer = { kind: "user", client: null };
 const admin: Viewer = { kind: "admin" };

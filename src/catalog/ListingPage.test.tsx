@@ -24,7 +24,11 @@ vi.mock("./products", async (importOriginal) => ({
 
 const approved: Viewer = {
   kind: "user",
-  client: { status: "approved", businessName: "Librería" },
+  client: {
+    status: "approved",
+    businessName: "Librería",
+    minimumRequired: false,
+  },
 };
 
 const visit = (
@@ -113,7 +117,11 @@ test("an approved client can order by price", async () => {
 test("a client still pending asking for a price order gets the default one", async () => {
   catalog.getViewer.mockResolvedValue({
     kind: "user",
-    client: { status: "pending", businessName: "Librería" },
+    client: {
+      status: "pending",
+      businessName: "Librería",
+      minimumRequired: false,
+    },
   });
   listingWith(50);
 

@@ -4,6 +4,7 @@ import { ListPanel } from "@/ui/ListPanel";
 
 import type { ListedClient, ListStatus } from "./adminClients";
 import { BlockButton } from "./BlockButton";
+import { MinimumSwitch } from "./MinimumSwitch";
 
 const filters: { status: ListStatus; label: string; href: string }[] = [
   { status: "approved", label: "Aprobados", href: "/admin" },
@@ -75,6 +76,11 @@ export function ClientList({
                 </strong>
                 <span className="text-muted">{client.city}</span>
               </div>
+              <MinimumSwitch
+                clientId={client.id}
+                clientName={client.storeName}
+                required={client.minimumRequired}
+              />
               <Link
                 href={`/admin/clientes/${client.id}`}
                 className="flex min-h-11 items-center font-bold text-blue hover:text-navy focus-ring"

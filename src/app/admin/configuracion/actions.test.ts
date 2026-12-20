@@ -65,7 +65,10 @@ test("a blank Instagram is saved as none", async () => {
 
 test.each<Viewer>([
   { kind: "guest" },
-  { kind: "user", client: { status: "approved", businessName: "x" } },
+  {
+    kind: "user",
+    client: { status: "approved", businessName: "x", minimumRequired: false },
+  },
 ])("who is not an admin is rejected without saving (%o)", async (viewer) => {
   mocks.viewer = viewer;
 
