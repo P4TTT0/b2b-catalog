@@ -7,10 +7,11 @@ import type { Product } from "@/catalog/product";
 import { SearchBox } from "./SearchBox";
 
 const router = vi.hoisted(() => ({ push: vi.fn() }));
-const url = vi.hoisted(() => ({ params: new URLSearchParams() }));
+const url = vi.hoisted(() => ({ path: "/", params: new URLSearchParams() }));
 
 vi.mock("next/navigation", () => ({
   useRouter: () => router,
+  usePathname: () => url.path,
   useSearchParams: () => url.params,
 }));
 vi.mock("@/catalog/actions", () => ({
@@ -35,6 +36,7 @@ const product = (code: string, price?: number): Product => ({
 
 beforeEach(() => {
   localStorage.clear();
+  url.path = "/";
   url.params = new URLSearchParams();
   router.push.mockReset();
   vi.mocked(suggestProducts)
@@ -333,6 +335,61 @@ test("what was typed while a submitted search loads stays when the URL catches u
   url.params = new URLSearchParams("q=lápiz");
   rerender(<SearchBox />);
   expect(field()).toHaveProperty("value", "lápiz rojo");
+});
+
+// Opens a suggested product from the keyboard, as a click would.
+const chooseProduct = async (typed: string) => {
+  fireEvent.focus(field());
+  await type(typed);
+  fireEvent.keyDown(field(), { key: "ArrowDown" });
+  fireEvent.submit(field().closest("form")!);
+  expect(router.push).toHaveBeenLastCalledWith("/productos/cu-1");
+};
+
+test("a chosen product leaves the field empty on its page, from the results or from anywhere else", async () => {
+  url.path = "/categorias";
+  url.params = new URLSearchParams("q=goma");
+  const { rerender } = render(<SearchBox />);
+  await chooseProduct("cuad");
+  url.path = "/productos/cu-1";
+  url.params = new URLSearchParams();
+  rerender(<SearchBox />);
+  expect(field()).toHaveProperty("value", "");
+
+  url.path = "/";
+  rerender(<SearchBox />);
+  await chooseProduct("cuad");
+  url.path = "/productos/cu-1";
+  rerender(<SearchBox />);
+  expect(field()).toHaveProperty("value", "");
+});
+
+test("after a chosen product, a later page with that search shows its search, not what was typed", async () => {
+  const { rerender } = render(<SearchBox />);
+  await chooseProduct("cuad");
+  url.path = "/productos/cu-1";
+  rerender(<SearchBox />);
+
+  // Typed but not sent, then the back button reaches a results page of the earlier search.
+  fireEvent.change(field(), { target: { value: "goma" } });
+  url.path = "/categorias";
+  url.params = new URLSearchParams("q=cuad");
+  rerender(<SearchBox />);
+  expect(field()).toHaveProperty("value", "cuad");
+});
+
+test("sending the search already shown waits for nothing, so the next page with that search shows it", () => {
+  url.path = "/categorias";
+  url.params = new URLSearchParams("q=goma");
+  const { rerender } = render(<SearchBox />);
+  fireEvent.submit(field());
+  expect(router.push).toHaveBeenCalledWith("/categorias?q=goma");
+
+  // Typed but not sent, then a category link that keeps the search.
+  fireEvent.change(field(), { target: { value: "cinta" } });
+  url.path = "/categorias/escolar";
+  rerender(<SearchBox />);
+  expect(field()).toHaveProperty("value", "goma");
 });
 
 test("a recent search fills the field", async () => {
