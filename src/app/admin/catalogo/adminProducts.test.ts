@@ -40,7 +40,13 @@ beforeEach(() => {
 });
 
 it("the Novedades view lists the visible products that are new through today or later", async () => {
-  await getCatalogPage({ filter: "novedades", unlisted: false, page: 1 });
+  await getCatalogPage({
+    filter: "novedades",
+    unlisted: false,
+    page: 1,
+    pageSize: 5,
+    preferredPageSize: 5,
+  });
 
   const listing = db.queries.find((calls) =>
     calls.some(([name]) => name === "range"),

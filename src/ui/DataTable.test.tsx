@@ -3,6 +3,11 @@ import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
 import { DataTable, type Column } from "./DataTable";
 
+const push = vi.hoisted(() => vi.fn());
+vi.mock("next/navigation", () => ({
+  useRouter: () => ({ push }),
+}));
+
 type Client = { id: string; name: string; city: string; minimum: number };
 
 const clients: Client[] = [
@@ -68,6 +73,7 @@ const widths = () =>
 // jsdom has no layout: report the width the <col> asks for, as a browser would render it.
 beforeEach(() => {
   localStorage.clear();
+  push.mockReset();
   vi.spyOn(HTMLElement.prototype, "offsetWidth", "get").mockImplementation(
     function (this: HTMLElement) {
       const th = this as HTMLTableCellElement;
@@ -250,4 +256,186 @@ test("a cancelled drag goes back to the saved width", () => {
 
   expect(widths()[2]).toBe("120px");
   expect(localStorage.getItem(KEY)).toBeNull();
+});
+
+const serverColumns: Column<Client>[] = [
+  { id: "name", header: "Cliente", cell: (row) => row.name, sortable: true },
+  { id: "city", header: "Ciudad", cell: (row) => row.city },
+];
+
+// The caller builds the addresses: here a sort is just "?orden=<id>" or "?orden=-<id>".
+const sortHref = (
+  _columnId: string,
+  next?: { id: string; descending: boolean },
+) =>
+  next ? `/sorted?orden=${next.descending ? "-" : ""}${next.id}` : "/sorted";
+
+function showServer(
+  props: Partial<Parameters<typeof DataTable<Client>>[0]> = {},
+) {
+  return render(
+    <DataTable
+      id="clients"
+      label="Clientes"
+      columns={serverColumns}
+      rows={clients}
+      rowId={(row) => row.id}
+      empty={<p>No hay clientes.</p>}
+      sortHref={sortHref}
+      {...props}
+    />,
+  );
+}
+
+test("server sort leaves the rows as they come and goes to the address the caller builds", () => {
+  showServer();
+  const button = within(header("Cliente")).getByRole("button");
+
+  expect(names()).toEqual(["Beta", "Álamo", "Cima"]);
+  expect(header("Cliente").getAttribute("aria-sort")).toBe("none");
+  expect(within(header("Ciudad")).queryByRole("button")).toBeNull();
+
+  fireEvent.click(button);
+  expect(push).toHaveBeenLastCalledWith("/sorted?orden=name", {
+    scroll: false,
+  });
+});
+
+test("server sort shows the order it is given and goes ascending, descending, none", () => {
+  const first = showServer({ sort: { id: "name", descending: false } });
+  expect(header("Cliente").getAttribute("aria-sort")).toBe("ascending");
+  fireEvent.click(within(header("Cliente")).getByRole("button"));
+  expect(push).toHaveBeenLastCalledWith("/sorted?orden=-name", {
+    scroll: false,
+  });
+  first.unmount();
+
+  const second = showServer({ sort: { id: "name", descending: true } });
+  expect(header("Cliente").getAttribute("aria-sort")).toBe("descending");
+  fireEvent.click(within(header("Cliente")).getByRole("button"));
+  expect(push).toHaveBeenLastCalledWith("/sorted", { scroll: false });
+  second.unmount();
+
+  showServer({ sort: { id: "city", descending: false } });
+  expect(header("Cliente").getAttribute("aria-sort")).toBe("none");
+});
+
+test("a sort goes through navigate when it is given", () => {
+  const navigate = vi.fn();
+  showServer({ navigate });
+
+  fireEvent.click(within(header("Cliente")).getByRole("button"));
+
+  expect(navigate).toHaveBeenCalledWith("/sorted?orden=name");
+  expect(push).not.toHaveBeenCalled();
+});
+
+test("without a selection prop there is no checkbox column", () => {
+  showServer();
+
+  expect(screen.queryAllByRole("checkbox")).toHaveLength(0);
+  expect(screen.getAllByRole("columnheader")).toHaveLength(2);
+});
+
+test("selection: a row checkbox toggles it, the header one selects all and clears, and is mixed in between", () => {
+  const onChange = vi.fn();
+  const view = (selected: string[]) =>
+    showServer({
+      selection: {
+        selected: new Set(selected),
+        onChange,
+        label: (row) => `Elegir ${row.name}`,
+        allLabel: "Elegir todos",
+      },
+    });
+
+  const first = view(["1"]);
+  const all = screen.getByRole("checkbox", {
+    name: "Elegir todos",
+  }) as HTMLInputElement;
+  expect(all.indeterminate).toBe(true);
+  expect(all.checked).toBe(false);
+  expect(
+    (screen.getByRole("checkbox", { name: "Elegir Beta" }) as HTMLInputElement)
+      .checked,
+  ).toBe(true);
+
+  fireEvent.click(screen.getByRole("checkbox", { name: "Elegir Cima" }));
+  expect(onChange).toHaveBeenLastCalledWith(new Set(["1", "3"]));
+  fireEvent.click(screen.getByRole("checkbox", { name: "Elegir Beta" }));
+  expect(onChange).toHaveBeenLastCalledWith(new Set());
+
+  fireEvent.click(all);
+  expect(onChange).toHaveBeenLastCalledWith(new Set(["1", "2", "3"]));
+  first.unmount();
+
+  view(["1", "2", "3"]);
+  const full = screen.getByRole("checkbox", {
+    name: "Elegir todos",
+  }) as HTMLInputElement;
+  expect(full.checked).toBe(true);
+  fireEvent.click(full);
+  expect(onChange).toHaveBeenLastCalledWith(new Set());
+});
+
+test("a click on a row goes to its address, but not when it hits a control", () => {
+  const navigate = vi.fn();
+  showServer({
+    navigate,
+    rowHref: (row) => `/admin/clientes?cliente=${row.id}`,
+    columns: [
+      {
+        id: "name",
+        header: "Cliente",
+        cell: (row) => (
+          <>
+            <a href="#x">{row.name}</a>
+            <button type="button">Acción</button>
+            <span>texto {row.id}</span>
+          </>
+        ),
+      },
+    ],
+  });
+
+  fireEvent.click(screen.getByText("texto 2"));
+  expect(navigate).toHaveBeenCalledWith("/admin/clientes?cliente=2");
+
+  navigate.mockReset();
+  fireEvent.click(screen.getByText("Álamo"));
+  fireEvent.click(screen.getAllByRole("button", { name: "Acción" })[0]!);
+  expect(navigate).not.toHaveBeenCalled();
+});
+
+test("rows are not clickable without rowHref", () => {
+  const navigate = vi.fn();
+  showServer({ navigate });
+
+  fireEvent.click(screen.getByText("Beta"));
+
+  expect(navigate).not.toHaveBeenCalled();
+});
+
+test("the selected row is marked and the row class is applied", () => {
+  showServer({
+    selectedRowId: "2",
+    rowClassName: (row) => (row.id === "3" ? "ticked" : ""),
+  });
+
+  const rows = screen.getAllByRole("row").slice(1);
+  expect(rows[1]!.getAttribute("aria-selected")).toBe("true");
+  expect(rows[1]!.className).toContain("outline-blue");
+  expect(rows[0]!.hasAttribute("aria-selected")).toBe(false);
+  expect(rows[2]!.className).toContain("ticked");
+});
+
+test("only a row that opens something gets the hover tint", () => {
+  const view = showServer({ rowHref: (row) => `/x/${row.id}` });
+  expect(screen.getAllByRole("row")[1]!.className).toContain(
+    "hover:bg-surface",
+  );
+  view.unmount();
+
+  showServer();
+  expect(screen.getAllByRole("row")[1]!.className).not.toContain("hover:");
 });

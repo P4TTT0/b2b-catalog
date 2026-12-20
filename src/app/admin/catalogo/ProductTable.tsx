@@ -5,20 +5,26 @@ import Image from "next/image";
 import { useRouter } from "next/navigation";
 import {
   type ComponentProps,
-  useEffect,
+  useMemo,
   useOptimistic,
-  useRef,
   useState,
   useTransition,
 } from "react";
 
 import { formatPrice } from "@/catalog/price";
 import { Badge } from "@/ui/Badge";
+import { DataTable, type Column } from "@/ui/DataTable";
 
 import { LoadingLink, useCatalogLoading } from "./CatalogLoading";
 import { CategoryPickerButton } from "./CategoryPicker";
 import { assignCategory, markSoldOut, setSoldOut } from "./actions";
 import type { AdminProductRow } from "./adminProducts";
+import {
+  CATALOG_TABLE_ID,
+  catalogHref,
+  type CatalogOrder,
+  type CatalogQuery,
+} from "./catalogQuery";
 import {
   categoryPath,
   type CategoryChoice,
@@ -170,36 +176,6 @@ export function SoldOutSwitch({
   );
 }
 
-// A native checkbox in a 44 px target, so the row it sits in is easy to hit.
-function RowCheckbox({
-  label,
-  checked,
-  indeterminate = false,
-  onChange,
-}: {
-  label: string;
-  checked: boolean;
-  indeterminate?: boolean;
-  onChange: () => void;
-}) {
-  const input = useRef<HTMLInputElement>(null);
-  useEffect(() => {
-    if (input.current) input.current.indeterminate = indeterminate;
-  }, [indeterminate]);
-  return (
-    <label className="flex size-11 cursor-pointer items-center justify-center">
-      <input
-        ref={input}
-        type="checkbox"
-        aria-label={label}
-        checked={checked}
-        onChange={onChange}
-        className={`size-5 cursor-pointer rounded-sm accent-navy ${focus}`}
-      />
-    </label>
-  );
-}
-
 // Appears over the table while rows are selected: what to do with all of them at once.
 function SelectionBar({
   count,
@@ -251,21 +227,19 @@ type RowChange =
   | { codes: string[]; soldOut: boolean }
   | { codes: string[]; categoryId: string };
 
-const th = "px-3 py-3 text-small font-bold tracking-wider uppercase";
-// A click on these keeps its own meaning: the row does not open under it. The photo viewer is a dialog inside the row.
-const INTERACTIVE =
-  "a, button, input, select, textarea, label, dialog, [role='switch']";
-
 // The products of the page. The Agotado switch applies at once and rolls back with a notice if the server says no.
 // Read only for the products Ventas 32 does not list: nothing to switch or open.
 export function ProductTable({
   rows,
+  query,
   hrefs,
   selected,
   readOnly,
   categories,
 }: {
   rows: AdminProductRow[];
+  // The view the rows belong to: the sort links keep it.
+  query: CatalogQuery;
   // The product link of each code: it keeps the table's view in the URL.
   hrefs: Record<string, string>;
   selected?: string;
@@ -279,10 +253,6 @@ export function ProductTable({
   const [, startTransition] = useTransition();
   // The codes ticked on this page. The page keys the table by its view, so a new page, search or filter starts empty.
   const [marked, setTicked] = useState<Set<string>>(new Set());
-  const pathOf = (id: string) => {
-    const choice = categories.find((candidate) => candidate.id === id);
-    return choice ? categoryPath(choice) : "";
-  };
   const [shown, applyChange] = useOptimistic(
     rows,
     (current, change: RowChange) =>
@@ -295,25 +265,108 @@ export function ProductTable({
       ),
   );
 
-  function change(code: string, soldOut: boolean) {
-    startTransition(async () => {
-      applyChange({ codes: [code], soldOut });
-      await save(() => setSoldOut(code, soldOut));
-    });
-  }
+  const columns = useMemo<Column<AdminProductRow>[]>(() => {
+    const pathOf = (id: string) => {
+      const choice = categories.find((candidate) => candidate.id === id);
+      return choice ? categoryPath(choice) : "";
+    };
+    function change(code: string, soldOut: boolean) {
+      startTransition(async () => {
+        applyChange({ codes: [code], soldOut });
+        await save(() => setSoldOut(code, soldOut));
+      });
+    }
+    return [
+      {
+        id: "photo",
+        header: "Foto",
+        width: 96,
+        fixed: true,
+        cell: (row) => <Photos row={row} />,
+      },
+      {
+        id: "name",
+        header: "Producto",
+        sortable: true,
+        cell: (row) => (
+          <>
+            <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+              {readOnly ? (
+                <span className="font-bold text-navy">{row.name}</span>
+              ) : (
+                <LoadingLink
+                  href={hrefs[row.code]}
+                  aria-current={selected === row.code ? "true" : undefined}
+                  className="text-navy inline-link"
+                >
+                  {row.name}
+                </LoadingLink>
+              )}
+              <Chips row={row} />
+            </div>
+            <span className="text-small text-muted">
+              <span className="font-semibold text-ink">{row.code}</span>
+              {" · "}
+              {row.categoryId === null ? (
+                <span
+                  className={`${chip} border-warning bg-warning-bg text-warning`}
+                >
+                  Sin categoría
+                </span>
+              ) : (
+                pathOf(row.categoryId)
+              )}
+            </span>
+          </>
+        ),
+      },
+      {
+        id: "price",
+        header: "Precio",
+        align: "right",
+        width: 140,
+        sortable: true,
+        cell: (row) => (
+          <span className="font-bold whitespace-nowrap text-ink">
+            {row.price === null ? (
+              <span className="font-normal text-muted">Sin precio</span>
+            ) : row.salePrice === null ? (
+              formatPrice(row.price)
+            ) : (
+              <>
+                <span className="block text-small font-normal text-muted line-through">
+                  {formatPrice(row.price)}
+                </span>
+                {formatPrice(row.salePrice)}
+              </>
+            )}
+          </span>
+        ),
+      },
+      {
+        id: "soldOut",
+        header: "Agotado",
+        align: "center",
+        width: 120,
+        fixed: true,
+        cell: (row) =>
+          readOnly ? (
+            row.soldOut && <Badge kind="agotado" />
+          ) : (
+            <SoldOutSwitch
+              code={row.code}
+              checked={row.soldOut}
+              onToggle={() => change(row.code, !row.soldOut)}
+            />
+          ),
+      },
+    ];
+  }, [applyChange, categories, hrefs, readOnly, save, selected]);
 
   // Only what is still on the page: a product that left the list (for example, once filed) is no longer selected.
   const ticked = new Set(
     shown.filter((row) => marked.has(row.code)).map((row) => row.code),
   );
-
-  function toggle(code: string) {
-    const next = new Set(ticked);
-    if (!next.delete(code)) next.add(code);
-    setTicked(next);
-  }
-
-  const allTicked = shown.length > 0 && ticked.size === shown.length;
 
   // The same flow for both bulk actions: the rows change and the selection clears at once, and the save runs behind.
   // If it fails the rows go back and the selection with them. Products with variants that "Marcar agotados" skips go
@@ -331,18 +384,6 @@ export function ProductTable({
     });
   }
 
-  if (shown.length === 0) {
-    return (
-      <div className="flex flex-col items-center gap-2 px-6 py-12 text-center">
-        <SearchX aria-hidden="true" className="size-8 text-muted" />
-        <p className="font-bold text-navy">
-          No hay productos con estos filtros.
-        </p>
-        <p className="text-muted">Probá con otra búsqueda o quitá un filtro.</p>
-      </div>
-    );
-  }
-
   return (
     <>
       {ticked.size > 0 && (
@@ -358,141 +399,57 @@ export function ProductTable({
           onClear={() => setTicked(new Set())}
         />
       )}
-      <div className="overflow-x-auto">
-        <table className="w-full min-w-150 border-collapse tabular-nums">
-          <thead>
-            <tr className="border-b-2 border-divider bg-surface text-left text-muted">
-              {!readOnly && (
-                <th scope="col" className="w-px py-1 pl-3">
-                  <RowCheckbox
-                    label="Seleccionar los productos de la página"
-                    checked={allTicked}
-                    indeterminate={ticked.size > 0 && !allTicked}
-                    onChange={() =>
-                      setTicked(
-                        allTicked
-                          ? new Set()
-                          : new Set(shown.map((row) => row.code)),
-                      )
-                    }
-                  />
-                </th>
-              )}
-              <th
-                scope="col"
-                className={`${th} w-px ${readOnly ? "pl-6" : "pl-1"}`}
-              >
-                Foto
-              </th>
-              <th scope="col" className={th}>
-                Producto
-              </th>
-              <th scope="col" className={`${th} w-px text-right`}>
-                Precio
-              </th>
-              <th scope="col" className={`${th} w-px pr-6 text-center`}>
-                Agotado
-              </th>
-            </tr>
-          </thead>
-          <tbody>
-            {shown.map((row) => (
-              <tr
-                key={row.code}
-                aria-selected={selected === row.code || undefined}
-                // A pointer convenience: the name below is the real link, for the keyboard.
-                onClick={
-                  readOnly
-                    ? undefined
-                    : (event) => {
-                        if (!(event.target as Element).closest(INTERACTIVE)) {
-                          start(() =>
-                            router.push(hrefs[row.code], { scroll: false }),
-                          );
-                        }
-                      }
-                }
-                className={`border-b border-divider last:border-b-0 ${
-                  selected === row.code
-                    ? "bg-surface outline-2 -outline-offset-2 outline-blue"
-                    : ticked.has(row.code)
-                      ? "bg-celeste/15"
-                      : ""
-                } ${readOnly ? "" : "cursor-pointer hover:bg-surface"}`}
-              >
-                {!readOnly && (
-                  <td className="py-1 pl-3">
-                    <RowCheckbox
-                      label={`Seleccionar ${row.code}`}
-                      checked={ticked.has(row.code)}
-                      onChange={() => toggle(row.code)}
-                    />
-                  </td>
-                )}
-                <td className={`py-3 pr-3 ${readOnly ? "pl-6" : "pl-1"}`}>
-                  <Photos row={row} />
-                </td>
-                <td className="px-3 py-3">
-                  <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-                    {readOnly ? (
-                      <span className="font-bold text-navy">{row.name}</span>
-                    ) : (
-                      <LoadingLink
-                        href={hrefs[row.code]}
-                        aria-current={
-                          selected === row.code ? "true" : undefined
-                        }
-                        className="text-navy inline-link"
-                      >
-                        {row.name}
-                      </LoadingLink>
-                    )}
-                    <Chips row={row} />
-                  </div>
-                  <span className="text-small text-muted">
-                    <span className="font-semibold text-ink">{row.code}</span>
-                    {" · "}
-                    {row.categoryId === null ? (
-                      <span
-                        className={`${chip} border-warning bg-warning-bg text-warning`}
-                      >
-                        Sin categoría
-                      </span>
-                    ) : (
-                      pathOf(row.categoryId)
-                    )}
-                  </span>
-                </td>
-                <td className="px-3 py-3 text-right font-bold whitespace-nowrap text-ink">
-                  {row.price === null ? (
-                    <span className="font-normal text-muted">Sin precio</span>
-                  ) : row.salePrice === null ? (
-                    formatPrice(row.price)
-                  ) : (
-                    <>
-                      <span className="block text-small font-normal text-muted line-through">
-                        {formatPrice(row.price)}
-                      </span>
-                      {formatPrice(row.salePrice)}
-                    </>
-                  )}
-                </td>
-                <td className="py-3 pr-6 pl-3 text-center">
-                  {readOnly ? (
-                    row.soldOut && <Badge kind="agotado" />
-                  ) : (
-                    <SoldOutSwitch
-                      code={row.code}
-                      checked={row.soldOut}
-                      onToggle={() => change(row.code, !row.soldOut)}
-                    />
-                  )}
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
+      <DataTable
+        id={CATALOG_TABLE_ID}
+        label="Productos"
+        columns={columns}
+        rows={shown}
+        rowId={(row) => row.code}
+        sort={
+          query.order && {
+            id: query.order.column,
+            descending: query.order.descending,
+          }
+        }
+        sortHref={(id, next) =>
+          catalogHref({
+            ...query,
+            order: next && {
+              column: id as CatalogOrder["column"],
+              descending: next.descending,
+            },
+            page: 1,
+          })
+        }
+        // A pointer convenience: the name is the real link, for the keyboard. Read only rows have neither.
+        rowHref={readOnly ? undefined : (row) => hrefs[row.code]}
+        selectedRowId={selected}
+        rowClassName={(row) =>
+          ticked.has(row.code) && selected !== row.code ? "bg-celeste/15" : ""
+        }
+        selection={
+          readOnly
+            ? undefined
+            : {
+                selected: ticked,
+                onChange: setTicked,
+                label: (row) => `Seleccionar ${row.code}`,
+                allLabel: "Seleccionar los productos de la página",
+              }
+        }
+        navigate={(href) => start(() => router.push(href, { scroll: false }))}
+        empty={
+          <div className="flex flex-col items-center gap-2 px-6 py-12 text-center">
+            <SearchX aria-hidden="true" className="size-8 text-muted" />
+            <p className="font-bold text-navy">
+              No hay productos con estos filtros.
+            </p>
+            <p className="text-muted">
+              Probá con otra búsqueda o quitá un filtro.
+            </p>
+          </div>
+        }
+      />
     </>
   );
 }
