@@ -25,8 +25,9 @@ insert into public.order_items (order_id, product_code, product_name, quantity, 
 
 set local role anon;
 select set_config('request.jwt.claims', '{"role":"anon"}', true);
+-- A literal record, not a read of orders, so only the revoke can refuse it.
 select throws_ok(
-  $$ select public.net_total(o) from public.orders o $$,
+  $$ select public.net_total(jsonb_populate_record(null::public.orders, jsonb_build_object('id', '10000000-0000-0000-0000-00000000000a'))) $$,
   '42501', null, 'anon cannot call net_total'
 );
 
