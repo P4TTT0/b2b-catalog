@@ -157,16 +157,14 @@ export function CatalogSkeleton() {
     <div aria-hidden="true">
       <PanelSkeleton joinsTabs>
         <div className="flex flex-col gap-3 border-b-2 p-4 sm:p-6">
-          <div className="flex flex-wrap gap-3">
-            <div className={`h-12 w-full sm:w-96 ${block}`} />
-            <div className={`h-12 w-48 ${block}`} />
-          </div>
           <div className="flex flex-wrap gap-2">
-            {[0, 1, 2, 3, 4].map((pill) => (
+            {[0, 1, 2, 3, 4, 5].map((pill) => (
               <div key={pill} className={`h-10 w-28 rounded-full ${block}`} />
             ))}
           </div>
         </div>
+        {/* The column headers with their filters under them. */}
+        <div className="h-24 border-b-2 border-divider" />
         {[0, 1, 2, 3, 4, 5].map((row) => (
           <div
             key={row}
