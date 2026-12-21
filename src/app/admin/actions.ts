@@ -5,6 +5,7 @@ import { revalidatePath } from "next/cache";
 import { createSessionClient } from "@/auth/sessionClient";
 import { getViewer } from "@/auth/viewer";
 import { approvalEmail } from "@/email/approvalEmail";
+import { emailErrorDetails } from "@/email/emailErrorDetails";
 import { sendEmail } from "@/email/sendEmail";
 
 // warning: the change was saved, but something around it failed and the admin should know.
@@ -18,16 +19,6 @@ const NOT_ALLOWED = "No tenés permiso para hacer esto.";
 const NOT_FOUND = "No encontramos ese comercio.";
 const FAILED = "No pudimos guardar el cambio. Probá de nuevo en unos minutos.";
 const NOTICE_FAILED = ", pero no pudimos enviarle el email de aviso.";
-
-// Only the code and status are logged: an error message can carry the client's address.
-function errorDetails(error: unknown) {
-  const { code, status, responseCode } = error as {
-    code?: string;
-    status?: number;
-    responseCode?: number;
-  };
-  return { code, status: status ?? responseCode };
-}
 
 // The approval is already saved, so a failure here is reported to the admin instead of undoing it.
 async function sendApprovalEmail(
@@ -45,7 +36,10 @@ async function sendApprovalEmail(
     });
     return true;
   } catch (error) {
-    console.error("Could not send the approval email", errorDetails(error));
+    console.error(
+      "Could not send the approval email",
+      emailErrorDetails(error),
+    );
     return false;
   }
 }
@@ -91,7 +85,7 @@ async function setClientStatus(
     }
     return { ok: true, message: `${name} ${outcome}.` };
   } catch (error) {
-    const details = errorDetails(error);
+    const details = emailErrorDetails(error);
     console.error("Could not change the client status", details);
     return {
       ok: false,
@@ -134,7 +128,7 @@ export async function setMinimumRequired(
         : "Ahora puede enviar pedidos de cualquier monto.",
     };
   } catch (error) {
-    const details = errorDetails(error);
+    const details = emailErrorDetails(error);
     console.error("Could not change the minimum order", details);
     return {
       ok: false,

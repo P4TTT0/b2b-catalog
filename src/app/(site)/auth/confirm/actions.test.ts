@@ -24,6 +24,8 @@ vi.mock("@/auth/sessionClient", () => ({
     },
   }),
 }));
+const email = vi.hoisted(() => ({ sendEmail: vi.fn() }));
+vi.mock("@/email/sendEmail", () => email);
 const catalog = vi.hoisted(() => ({ getClient: vi.fn() }));
 vi.mock("@/catalog/supabase", () => catalog);
 vi.mock("next/navigation", () => ({
@@ -58,6 +60,9 @@ beforeEach(() => {
   vi.clearAllMocks();
   vi.spyOn(console, "error").mockImplementation(() => {});
   vi.stubEnv("SUPABASE_SECRET_KEY", "secret-key");
+  vi.stubEnv("SITE_URL", "https://shop.example");
+  vi.stubEnv("ORDER_EMAIL_TO", "admin@example.com");
+  email.sendEmail.mockResolvedValue(undefined);
   supabase.verifyOtp.mockResolvedValue({
     data: { user: { id: "user-1", email: "shop@example.com" } },
     error: null,
@@ -309,3 +314,108 @@ test.each([undefined, ""])(
     expect(supabase.signInWithPassword).not.toHaveBeenCalled();
   },
 );
+
+test("a registered client is announced to the admin once, with a link to the client", async () => {
+  await expect(submit()).rejects.toThrow("redirect:/registro/confirmado");
+
+  expect(email.sendEmail).toHaveBeenCalledTimes(1);
+  const sent = email.sendEmail.mock.calls[0][0];
+  expect(sent.to).toBe("admin@example.com");
+  expect(sent.subject).toBe("Nuevo cliente para aprobar: Store");
+  expect(sent.html).toContain("Business");
+  expect(sent.text).toContain("CUIT: 20123456786");
+  expect(sent.text).toContain("https://shop.example/admin/clientes/user-1");
+});
+
+test.each([
+  ["invalid input", async () => submit({ city: " " })],
+  ["a missing captcha", async () => submit({ captchaToken: "" })],
+])("%s sends no notice to the admin", async (_name, run) => {
+  await run();
+
+  expect(email.sendEmail).not.toHaveBeenCalled();
+});
+
+test("a failing registration sends no notice to the admin", async () => {
+  supabase.rpc.mockResolvedValue({ error: { code: "23505", message: "x" } });
+
+  await expect(submit()).rejects.toThrow(failed);
+
+  expect(email.sendEmail).not.toHaveBeenCalled();
+});
+
+test("a failing password update sends no notice to the admin", async () => {
+  supabase.updateUserById.mockResolvedValue({ error: { code: "x" } });
+
+  await expect(submit()).rejects.toThrow(failed);
+
+  expect(email.sendEmail).not.toHaveBeenCalled();
+});
+
+test("the notice goes out after the sign-in", async () => {
+  await expect(submit()).rejects.toThrow("redirect:/registro/confirmado");
+
+  expect(supabase.signInWithPassword.mock.invocationCallOrder[0]).toBeLessThan(
+    email.sendEmail.mock.invocationCallOrder[0],
+  );
+});
+
+test.each([
+  ["SITE_URL", "ORDER_EMAIL_TO"],
+  ["ORDER_EMAIL_TO", "SITE_URL"],
+])("without %s no notice is sent and the log names it", async (missing) => {
+  vi.stubEnv(missing, "");
+
+  await expect(submit()).rejects.toThrow("redirect:/registro/confirmado");
+
+  expect(email.sendEmail).not.toHaveBeenCalled();
+  expect(console.error).toHaveBeenCalledWith(
+    "Could not email the new client notice: missing",
+    missing,
+  );
+});
+
+test("a failed notice logs no email address", async () => {
+  email.sendEmail.mockRejectedValue(
+    Object.assign(new Error("rejected shop@example.com"), {
+      code: "EENVELOPE",
+      responseCode: 550,
+    }),
+  );
+
+  await expect(submit()).rejects.toThrow("redirect:/registro/confirmado");
+
+  expect(console.error).toHaveBeenCalledWith(
+    "Could not email the new client notice",
+    { userId: "user-1", code: "EENVELOPE", status: 550 },
+  );
+  expect(JSON.stringify(vi.mocked(console.error).mock.calls)).not.toContain(
+    "@",
+  );
+});
+
+test("a user that already has a client sends no second notice", async () => {
+  supabase.existing.mockResolvedValue({ data: { id: "user-1" }, error: null });
+
+  await expect(submit()).rejects.toThrow(failed);
+
+  expect(email.sendEmail).not.toHaveBeenCalled();
+});
+
+test.each([
+  [
+    "throws",
+    () =>
+      email.sendEmail.mockImplementation(() => {
+        throw new Error("smtp down");
+      }),
+  ],
+  ["rejects", () => email.sendEmail.mockRejectedValue(new Error("smtp down"))],
+])("the registration finishes when the notice %s", async (_name, arrange) => {
+  arrange();
+
+  await expect(submit()).rejects.toThrow("redirect:/registro/confirmado");
+
+  expect(supabase.deleteUser).not.toHaveBeenCalled();
+  expect(supabase.signInWithPassword).toHaveBeenCalled();
+});
