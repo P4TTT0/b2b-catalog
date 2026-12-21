@@ -316,11 +316,6 @@
     @apply bg-notebook-grid font-sans text-body text-ink;
   }
 
-  /* Pages that render <ScrollSnap /> settle on their sections; the footer is the last stop. */
-  html[data-scroll-snap] {
-    scroll-snap-type: y mandatory;
-  }
-
   /* A pencil whose tip is the hotspot replaces the default arrow; links, buttons and fields keep their usual cursor. */
   :root {
     --cursor-pencil:
