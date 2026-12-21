@@ -62,8 +62,10 @@ vi.mock("./order", () => ({
     },
     lines: [{ code: "00850", name: "Lápiz", quantity: 1, unitPrice: 1 }],
   }),
-  formatSentAt: () => "14/11/26, 15:30",
   noteFileName: () => "pedido-14-11-2026.pdf",
+}));
+vi.mock("@/orders/sentAt", () => ({
+  formatSentAt: () => "14/11/26, 15:30",
 }));
 vi.mock("@/auth/sessionClient", () => ({
   createSessionClient: async () => ({

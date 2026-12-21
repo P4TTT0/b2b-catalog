@@ -103,16 +103,6 @@ export async function getOrder(id: string): Promise<Order | null> {
 export const SEND_OUTCOMES = ["ok", "sin-copia", "sin-email"] as const;
 export type SendOutcome = (typeof SEND_OUTCOMES)[number];
 
-const sentAtFormat = new Intl.DateTimeFormat("es-AR", {
-  dateStyle: "short",
-  timeStyle: "short",
-  timeZone: "America/Argentina/Buenos_Aires",
-});
-
-export function formatSentAt(sentAt: string) {
-  return sentAtFormat.format(new Date(sentAt));
-}
-
 const sentDateFormat = new Intl.DateTimeFormat("es-AR", {
   day: "2-digit",
   month: "2-digit",
