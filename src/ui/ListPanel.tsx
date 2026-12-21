@@ -2,7 +2,9 @@ import type { ReactNode } from "react";
 
 // The frame every list of the site shares (orders, clients, the admin catalog): a white card with a hard shadow.
 // Top to bottom: a surface band with the title (and its count), then the filters that belong to the list; the body;
-// and a footer with the range shown and the pages.
+// and a footer with the range shown and the pages. overflow-clip rounds the bands' corners like overflow-hidden, but
+// without making the panel a scroll container, so what sticks inside it (the catalog's selection bar) sticks to the
+// page.
 export function ListPanel({
   id,
   title,
@@ -32,7 +34,7 @@ export function ListPanel({
   return (
     <section
       aria-labelledby={id}
-      className={`scroll-mt-20 overflow-hidden rounded-lg border-2 bg-white shadow-hard lg:scroll-mt-6 ${
+      className={`scroll-mt-20 overflow-clip rounded-lg border-2 bg-white shadow-hard lg:scroll-mt-6 ${
         joinsTabs ? "rounded-tl-none" : ""
       }`}
     >
