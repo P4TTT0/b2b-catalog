@@ -5,10 +5,10 @@ import { getOrderList } from "@/orders/sentOrders";
 import { ListPanel } from "@/ui/ListPanel";
 import { PAGE_SIZES, pageSizeCookie } from "@/ui/pageSize";
 
+import { TablePager } from "../TablePager";
 import { OrderSearch } from "./OrderSearch";
-import { OrdersPager } from "./OrdersPager";
 import { OrdersTable } from "./OrdersTable";
-import { ORDERS_TABLE_ID, ordersQueryFrom } from "./ordersQuery";
+import { ORDERS_TABLE_ID, ordersHref, ordersQueryFrom } from "./ordersQuery";
 
 // Every order, through the same query the client's list uses: RLS gives the admin all of them.
 // ?cliente= narrows to the clients whose trade or legal name contains it; ?pagina=, ?por-pagina= and ?orden= are the
@@ -51,7 +51,15 @@ export async function OrdersPanel({
         )}
         pagination={
           list.total > PAGE_SIZES[0] && (
-            <OrdersPager query={query} pages={list.pages} />
+            <TablePager
+              tableId={ORDERS_TABLE_ID}
+              page={query.page}
+              pages={list.pages}
+              pageSize={query.pageSize}
+              hrefFor={(page, pageSize) =>
+                ordersHref({ ...query, page, pageSize })
+              }
+            />
           )
         }
       >

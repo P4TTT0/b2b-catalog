@@ -1,6 +1,11 @@
 import { pageFrom } from "@/catalog/listingQuery";
 import { clientSearch } from "@/orders/clientSearch";
-import { pageSizeFrom } from "@/ui/pageSize";
+import {
+  orderFrom,
+  pagingFrom,
+  setTableParams,
+  type TableOrder,
+} from "@/ui/tableQuery";
 
 // The id of the orders table: its cookies and saved widths are named after it.
 export const ORDERS_TABLE_ID = "orders";
@@ -8,10 +13,7 @@ export const ORDERS_TABLE_ID = "orders";
 // The columns the server can sort by; they are the ids of the table's columns.
 const ORDER_COLUMNS = ["date", "total"] as const;
 
-export type OrdersOrder = {
-  column: (typeof ORDER_COLUMNS)[number];
-  descending: boolean;
-};
+export type OrdersOrder = TableOrder<(typeof ORDER_COLUMNS)[number]>;
 
 // What the admin's orders table shows. All of it lives in the URL, so a reload and the back button keep the view.
 export type OrdersQuery = {
@@ -34,40 +36,15 @@ export function ordersQueryFrom(
   return {
     client:
       typeof params.cliente === "string" ? clientSearch(params.cliente) : "",
-    page: pageFrom(params.pagina),
-    pageSize: pageSizeFrom(params["por-pagina"], savedPageSize),
-    preferredPageSize: pageSizeFrom(undefined, savedPageSize),
-    order: orderFrom(params.orden),
+    ...pagingFrom(pageFrom(params.pagina), params["por-pagina"], savedPageSize),
+    order: orderFrom(params.orden, ORDER_COLUMNS),
   };
 }
 
-// "?orden=date" sorts ascending and "?orden=-date" descending; any other value is the default order.
-function orderFrom(
-  value: string | string[] | undefined,
-): OrdersOrder | undefined {
-  if (typeof value !== "string") return undefined;
-  const descending = value.startsWith("-");
-  const column = ORDER_COLUMNS.find(
-    (candidate) => candidate === value.slice(descending ? 1 : 0),
-  );
-  return column && { column, descending };
-}
-
-// Defaults stay out of the URL. Past the first page the size always goes in: it decides which rows the page holds,
-// and the saved size can change before a reload or a shared link.
 export function ordersHref(query: OrdersQuery) {
   const params = new URLSearchParams();
   if (query.client) params.set("cliente", query.client);
-  if (query.order) {
-    params.set(
-      "orden",
-      `${query.order.descending ? "-" : ""}${query.order.column}`,
-    );
-  }
-  if (query.page > 1 || query.pageSize !== query.preferredPageSize) {
-    params.set("por-pagina", String(query.pageSize));
-  }
-  if (query.page > 1) params.set("pagina", String(query.page));
+  setTableParams(params, query);
   const text = params.toString();
   return text ? `/admin/pedidos?${text}` : "/admin/pedidos";
 }
