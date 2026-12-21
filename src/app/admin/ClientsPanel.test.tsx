@@ -20,6 +20,10 @@ const mocks = vi.hoisted(() => ({
   unblockClient: vi.fn(),
   setMinimumRequired: vi.fn(),
 }));
+vi.mock("next/headers", () => ({
+  cookies: async () => ({ get: () => undefined }),
+}));
+vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn() }) }));
 vi.mock("./adminClients", () => ({ getClientsPanel: mocks.getClientsPanel }));
 vi.mock("./actions", () => ({
   approveClient: mocks.approveClient,
@@ -59,7 +63,7 @@ function panel(overrides = {}) {
   };
 }
 
-const renderPanel = async (search: { estado?: string } = {}) =>
+const renderPanel = async (search: Record<string, string> = {}) =>
   render(await ClientsPanel({ searchParams: Promise.resolve(search) }), {
     wrapper: ActionHintProvider,
   });
@@ -137,13 +141,63 @@ test("the list shows approved clients by default, each with a Bloquear action an
   expect(
     screen.getByRole("link", { name: "Bloqueados 1" }).getAttribute("href"),
   ).toBe("/admin?estado=bloqueados");
-  const rows = screen
-    .getAllByRole("listitem")
-    .filter((row) => row.querySelector("strong"));
+  const rows = within(screen.getByRole("region", { name: "Tabla de clientes" }))
+    .getAllByRole("row")
+    .slice(1);
   expect(rows).toHaveLength(2);
   within(rows[0]).getByText("Librería Sol");
   within(rows[0]).getByText("La Plata");
   within(rows[0]).getByRole("button", { name: "Bloquear" });
+});
+
+test("the list is a table: the minimum switch is named by its header, not repeated in each row", async () => {
+  await renderPanel();
+
+  const table = within(
+    screen.getByRole("region", { name: "Tabla de clientes" }),
+  );
+  expect(
+    table
+      .getAllByRole("columnheader")
+      .map((header) => header.getAttribute("aria-label")),
+  ).toEqual(["Cliente", "Ciudad", "Monto mínimo requerido", "Acciones"]);
+  expect(table.getAllByText("Monto mínimo requerido")).toHaveLength(1);
+  expect(
+    table
+      .getAllByRole("switch")
+      .map((toggle) => toggle.getAttribute("aria-label")),
+  ).toEqual([
+    "Monto mínimo requerido para Librería Sol",
+    "Monto mínimo requerido para Papelera Luna",
+  ]);
+});
+
+test("the list is sorted and paged by the address: ?orden=, ?pagina= and ?por-pagina=", async () => {
+  const names = ["Ana", "Beto", "Cora", "Dora", "Eva", "Fede", "Gina"];
+  mocks.getClientsPanel.mockResolvedValue(
+    panel({
+      listed: names.map((storeName, n) => ({
+        id: `c${n}`,
+        storeName,
+        city: `Ciudad ${n}`,
+        minimumRequired: false,
+      })),
+    }),
+  );
+  await renderPanel({ orden: "-city", pagina: "2" });
+
+  const rows = within(screen.getByRole("region", { name: "Tabla de clientes" }))
+    .getAllByRole("row")
+    .slice(1);
+  expect(
+    rows.map(
+      (row) => within(row).getByRole("cell", { name: /^Ciudad/ }).textContent,
+    ),
+  ).toEqual(["Ciudad 1", "Ciudad 0"]);
+  screen.getByText("6–7 de 7");
+  expect(
+    screen.getByRole("link", { name: "10 por página" }).getAttribute("href"),
+  ).toBe("/admin?orden=-city&por-pagina=10");
 });
 
 test("?estado=bloqueados lists blocked clients, each with a Desbloquear action", async () => {
@@ -258,11 +312,7 @@ const BLOCK_HINT =
 test("Bloquear explains its consequence in a tooltip, on a card and on a row", async () => {
   await renderPanel();
   const card = within(screen.getAllByRole("article")[0]);
-  const row = within(
-    screen
-      .getAllByRole("listitem")
-      .find((item) => item.querySelector("strong"))!,
-  );
+  const row = within(screen.getAllByRole("row")[1]);
 
   fireEvent.focus(card.getByRole("button", { name: "Bloquear" }));
   expect((await screen.findByRole("tooltip")).textContent).toBe(BLOCK_HINT);
