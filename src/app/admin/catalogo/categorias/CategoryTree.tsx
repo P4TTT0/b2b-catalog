@@ -40,7 +40,8 @@ export function CategoryTree({ tree }: { tree: AdminCategoryNode[] }) {
               } ${look.className}`}
             >
               {look.bar}
-              <div className="flex min-h-17 items-center gap-1 py-1.5 pr-3 pl-2">
+              {/* On a phone the name and the count take a second line: beside the buttons they have no room. */}
+              <div className="flex min-h-17 flex-wrap items-center gap-1 py-1.5 pr-3 pl-2 sm:flex-nowrap">
                 <ReorderGrip
                   label={`Mover la categoría ${top.name}`}
                   {...drag.gripProps(top.id)}
@@ -69,7 +70,7 @@ export function CategoryTree({ tree }: { tree: AdminCategoryNode[] }) {
                     )
                   }
                 />
-                <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-4 gap-y-1">
+                <div className="order-last flex w-full flex-wrap items-center gap-x-4 gap-y-1 pb-1 pl-2 sm:order-none sm:w-auto sm:min-w-0 sm:flex-1 sm:p-0">
                   <div className="min-w-48 flex-1">
                     <InlineNameField
                       label={`Nombre de la categoría ${top.name}`}
@@ -95,20 +96,22 @@ export function CategoryTree({ tree }: { tree: AdminCategoryNode[] }) {
                     </span>
                   </div>
                 </div>
-                <Delete
-                  noun="categoría"
-                  name={top.name}
-                  blocked={top.children.length > 0 || top.products > 0}
-                  armed={armed === top.id}
-                  onArm={() => setArmed(top.id)}
-                  onDisarm={() => setArmed(null)}
-                  onConfirm={() => {
-                    setArmed(null);
-                    run({ kind: "remove", id: top.id }, () =>
-                      deleteCategory(top.id),
-                    );
-                  }}
-                />
+                <div className="ml-auto sm:ml-0">
+                  <Delete
+                    noun="categoría"
+                    name={top.name}
+                    blocked={top.children.length > 0 || top.products > 0}
+                    armed={armed === top.id}
+                    onArm={() => setArmed(top.id)}
+                    onDisarm={() => setArmed(null)}
+                    onConfirm={() => {
+                      setArmed(null);
+                      run({ kind: "remove", id: top.id }, () =>
+                        deleteCategory(top.id),
+                      );
+                    }}
+                  />
+                </div>
               </div>
               {expanded && (
                 <Subcategories parent={top} subcategories={top.children} />

@@ -91,9 +91,10 @@ export function CatalogHeader({
                   : "bg-dimmed pb-3 hover:bg-surface"
               }`}
             >
+              {/* No icon on a phone: beside it, the tab name does not fit. */}
               <span
                 aria-hidden="true"
-                className={`flex size-10 flex-none items-center justify-center rounded-sm border-2 text-navy sm:size-11 ${
+                className={`hidden size-11 flex-none items-center justify-center rounded-sm border-2 text-navy sm:flex ${
                   active
                     ? "bg-celeste shadow-[3px_3px_0_var(--color-navy)]"
                     : "bg-white"
