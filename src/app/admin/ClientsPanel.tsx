@@ -1,18 +1,28 @@
+import { cookies } from "next/headers";
+
+import { pageSizeCookie } from "@/ui/pageSize";
 import { ResultToaster } from "@/ui/ResultToast";
 
-import { getClientsPanel, type ListStatus } from "./adminClients";
+import { getClientsPanel } from "./adminClients";
 import { ClientList } from "./ClientList";
+import {
+  CLIENTS_TABLE_ID,
+  clientsPage,
+  clientsQueryFrom,
+} from "./clientsQuery";
 import { PendingClients } from "./PendingClients";
 
-// ?estado=bloqueados lists the blocked clients; anything else lists the approved ones.
+// ?estado=bloqueados lists the blocked clients; anything else lists the approved ones. ?orden=, ?pagina= and
+// ?por-pagina= are the sorted column and the page (see clientsQuery).
 export async function ClientsPanel({
   searchParams,
 }: {
   searchParams: PageProps<"/admin">["searchParams"];
 }) {
-  const { estado } = await searchParams;
-  const status: ListStatus = estado === "bloqueados" ? "blocked" : "approved";
-  const panel = await getClientsPanel(status);
+  const saved = (await cookies()).get(pageSizeCookie(CLIENTS_TABLE_ID))?.value;
+  const query = clientsQueryFrom(await searchParams, saved);
+  const panel = await getClientsPanel(query.status);
+  const page = clientsPage(panel.listed, query);
 
   return (
     <>
@@ -26,8 +36,8 @@ export async function ClientsPanel({
         </header>
         <PendingClients clients={panel.pending} total={panel.pendingTotal} />
         <ClientList
-          clients={panel.listed}
-          status={status}
+          page={page}
+          query={{ ...query, page: page.page }}
           counts={panel.counts}
         />
       </div>

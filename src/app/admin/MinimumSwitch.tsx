@@ -9,15 +9,17 @@ import { setMinimumRequired } from "./actions";
 const FAILED = "No pudimos guardar el cambio. Probá de nuevo en unos minutos.";
 
 // "Monto mínimo requerido": whether this client must reach the site's minimum order to send one. The switch shows
-// the choice at once and goes back if the save fails.
+// the choice at once and goes back if the save fails. `showLabel` is off where a column header already says it.
 export function MinimumSwitch({
   clientId,
   clientName,
   required,
+  showLabel = true,
 }: {
   clientId: string;
   clientName: string;
   required: boolean;
+  showLabel?: boolean;
 }) {
   const [checked, setChecked] = useState(required);
   const [pending, startTransition] = useTransition();
@@ -64,7 +66,7 @@ export function MinimumSwitch({
           className={`size-4.5 rounded-full ${checked ? "bg-white" : "bg-navy"}`}
         />
       </span>
-      Monto mínimo requerido
+      {showLabel && "Monto mínimo requerido"}
     </button>
   );
 }

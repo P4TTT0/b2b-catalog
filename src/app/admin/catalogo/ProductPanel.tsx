@@ -576,7 +576,8 @@ function ProductForm({
         </Section>
 
         <Section title="Oferta">
-          <div className="grid grid-cols-2 gap-x-4 gap-y-3">
+          {/* One column on a phone: side by side, the sale price input has no room left beside its percent. */}
+          <div className="grid gap-x-4 gap-y-3 sm:grid-cols-2">
             <Ventas32Field
               label="Precio de lista"
               value={

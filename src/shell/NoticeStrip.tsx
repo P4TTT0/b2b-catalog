@@ -2,8 +2,8 @@
 
 import { useEffect, useRef, type ReactNode } from "react";
 
-// Publishes its height as --notice-height on <html>: the scroll padding adds it to the header's, so snapped
-// sections, anchors and focused elements stay clear of the header with the strip. It wraps on narrow screens, hence the observer.
+// Publishes its height as --notice-height on <html>: the scroll padding adds it to the header's, so anchors
+// and focused elements stay clear of the header with the strip. It wraps on narrow screens, hence the observer.
 export function NoticeStrip({ children }: { children: ReactNode }) {
   const strip = useRef<HTMLParagraphElement>(null);
 

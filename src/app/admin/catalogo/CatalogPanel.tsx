@@ -10,44 +10,29 @@ import { ResultToaster } from "@/ui/ResultToast";
 
 import { getAdminCategories } from "./categorias/adminCategories";
 import { categoryChoices } from "./categorias/categoryChoices";
-import {
-  getAdminProduct,
-  getCatalogPage,
-  type CatalogCounts,
-} from "./adminProducts";
+import { getAdminProduct, getCatalogPage } from "./adminProducts";
 import {
   CATALOG_TABLE_ID,
   catalogHref,
   catalogQueryFrom,
+  isVisibleView,
+  PILLS,
+  pillIsActive,
+  pillQuery,
+  visibleQuery,
   productFrom,
-  type CatalogFilter,
-  type CatalogQuery,
 } from "./catalogQuery";
 import { FilterPill } from "./FilterPill";
 import { LoadingFrame } from "./CatalogLoading";
 import { CatalogPager } from "./CatalogPager";
-import { CatalogToolbar } from "./CatalogToolbar";
 import { ProductPanel } from "./ProductPanel";
 import { ProductTable } from "./ProductTable";
 import { SideDrawer } from "./SideDrawer";
 
-const pills: {
-  filter?: CatalogFilter;
-  label: string;
-  count: keyof CatalogCounts;
-}[] = [
-  { label: "Visibles", count: "visible" },
-  { filter: "sin-foto", label: "Sin foto", count: "sin-foto" },
-  { filter: "revisar", label: "Para revisar", count: "revisar" },
-  { filter: "agotados", label: "Agotados", count: "agotados" },
-  { filter: "novedades", label: "Novedades", count: "novedades" },
-  { filter: "oferta", label: "En oferta", count: "oferta" },
-  { filter: "sin-categoria", label: "Sin categoría", count: "sin-categoria" },
-];
-
 // What Ventas 32 decides is not edited here: the table lists the products and completes how they look on the site.
-// ?q= and ?categoria= search, ?filtro= and ?estado=no-listados choose the view, ?pagina= and ?por-pagina= the page,
-// ?orden= the sorted column and ?producto= the product open in the drawer.
+// The column filters (?q=, ?categoria=, ?foto=, ?oferta=, ?agotado=) and the quick filters (?revisar=, ?novedades=,
+// and the pills' own conditions) add up; ?estado=no-listados chooses the other view, ?pagina= and ?por-pagina= the
+// page, ?orden= the sorted column and ?producto= the product open in the drawer.
 export async function CatalogPanel({
   searchParams,
 }: {
@@ -93,15 +78,6 @@ export async function CatalogPanel({
         }
       : undefined;
 
-  const viewHref = (view: Partial<CatalogQuery>) =>
-    catalogHref({
-      ...query,
-      unlisted: false,
-      filter: undefined,
-      page: 1,
-      ...view,
-    });
-
   return (
     <>
       <ResultToaster />
@@ -111,36 +87,39 @@ export async function CatalogPanel({
         title="Productos"
         count={formatWholeNumber(page.total)}
         filters={
-          <>
-            <CatalogToolbar query={query} categories={page.categories} />
-            <nav
-              aria-label="Filtros"
-              className="flex flex-wrap items-center gap-2"
+          <nav
+            aria-label="Filtros"
+            className="flex flex-wrap items-center gap-2"
+          >
+            <FilterPill
+              href={catalogHref(visibleQuery(query))}
+              label="Visibles"
+              count={page.counts.visible}
+              active={isVisibleView(query)}
+            />
+            {PILLS.map((pill) => (
+              <FilterPill
+                key={pill.id}
+                href={catalogHref(pillQuery(query, pill))}
+                label={pill.label}
+                count={page.counts[pill.id]}
+                active={pillIsActive(query, pill)}
+              />
+            ))}
+            <ActionHint
+              lines={[
+                "Productos marcados como no listados en el sistema de gestión.",
+                "No se ven en la tienda.",
+              ]}
             >
-              {pills.map(({ filter, label, count }) => (
-                <FilterPill
-                  key={label}
-                  href={viewHref({ filter })}
-                  label={label}
-                  count={page.counts[count]}
-                  active={!query.unlisted && query.filter === filter}
-                />
-              ))}
-              <ActionHint
-                lines={[
-                  "Productos marcados como no listados en el sistema de gestión.",
-                  "No se ven en la tienda.",
-                ]}
-              >
-                <FilterPill
-                  href={viewHref({ unlisted: true })}
-                  label="No listados"
-                  count={page.counts.unlisted}
-                  active={query.unlisted}
-                />
-              </ActionHint>
-            </nav>
-          </>
+              <FilterPill
+                href={catalogHref({ ...query, unlisted: true, page: 1 })}
+                label="No listados"
+                count={page.counts.unlisted}
+                active={query.unlisted}
+              />
+            </ActionHint>
+          </nav>
         }
         summary={pageSummary(
           query.page,
@@ -156,13 +135,13 @@ export async function CatalogPanel({
       >
         <LoadingFrame>
           <ProductTable
-            key={catalogHref(query)}
             rows={page.rows}
             query={query}
             hrefs={hrefs}
             selected={product?.code}
             readOnly={query.unlisted}
             categories={categoryChoices(tree)}
+            filterCategories={page.categories}
           />
         </LoadingFrame>
       </ListPanel>

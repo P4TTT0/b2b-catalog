@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
 import { DataTable, type Column } from "./DataTable";
@@ -438,4 +438,179 @@ test("only a row that opens something gets the hover tint", () => {
 
   showServer();
   expect(screen.getAllByRole("row")[1]!.className).not.toContain("hover:");
+});
+
+const cityOptions = [
+  { value: "salta", label: "Salta" },
+  { value: "jujuy", label: "Jujuy" },
+];
+
+// The caller owns the filter state: here it is a plain value the test passes in and a spy that hears the changes.
+function showFiltered(
+  filters: {
+    name?: Partial<Extract<Column<Client>["filter"], { type: "text" }>>;
+    city?: Partial<Extract<Column<Client>["filter"], { type: "options" }>>;
+  } = {},
+  rows = clients,
+) {
+  const onName = vi.fn();
+  const onCity = vi.fn();
+  const filtered: Column<Client>[] = [
+    {
+      ...serverColumns[0]!,
+      filter: {
+        type: "text",
+        label: "Buscar cliente",
+        value: "",
+        normalize: (typed) => typed.trim(),
+        onChange: onName,
+        ...filters.name,
+      },
+    },
+    {
+      id: "city",
+      header: "Ciudad",
+      cell: (row) => row.city,
+      filter: {
+        type: "options",
+        label: "Ciudad",
+        options: cityOptions,
+        value: undefined,
+        onChange: onCity,
+        ...filters.city,
+      },
+    },
+  ];
+  render(
+    <DataTable
+      id="clients"
+      label="Clientes"
+      columns={filtered}
+      rows={rows}
+      rowId={(row) => row.id}
+      empty={<p>No hay clientes.</p>}
+      sortHref={sortHref}
+    />,
+  );
+  return { onName, onCity };
+}
+
+test("a text filter reports what is typed a moment after the last key, once", () => {
+  vi.useFakeTimers();
+  try {
+    const { onName } = showFiltered();
+    const input = within(header("Cliente")).getByRole("searchbox", {
+      name: "Buscar cliente",
+    });
+
+    fireEvent.change(input, { target: { value: " al" } });
+    fireEvent.change(input, { target: { value: " alamo " } });
+    act(() => vi.advanceTimersByTime(299));
+    expect(onName).not.toHaveBeenCalled();
+    act(() => vi.advanceTimersByTime(1));
+
+    expect(onName).toHaveBeenCalledTimes(1);
+    expect(onName).toHaveBeenCalledWith("alamo");
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
+test("a text filter shows its value and clears with its button", () => {
+  vi.useFakeTimers();
+  try {
+    const { onName } = showFiltered({ name: { value: "alamo" } });
+    const input = within(header("Cliente")).getByRole<HTMLInputElement>(
+      "searchbox",
+    );
+    expect(input.value).toBe("alamo");
+
+    fireEvent.click(
+      within(header("Cliente")).getByRole("button", {
+        name: "Borrar la búsqueda",
+      }),
+    );
+    act(() => vi.advanceTimersByTime(300));
+
+    expect(onName).toHaveBeenCalledWith("");
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
+test("an options filter says it is off, opens its list and reports the choice", () => {
+  const { onCity } = showFiltered();
+  const button = within(header("Ciudad")).getByRole("button", {
+    name: "Ciudad: Todos",
+  });
+
+  fireEvent.click(button);
+  expect(
+    screen.getAllByRole("option").map((option) => option.textContent),
+  ).toEqual(["Salta", "Jujuy"]);
+  fireEvent.click(screen.getByRole("option", { name: "Jujuy" }));
+
+  expect(onCity).toHaveBeenCalledWith("jujuy");
+});
+
+test("an options filter shows the active choice and a button clears it", () => {
+  const { onCity } = showFiltered({ city: { value: "salta" } });
+
+  const button = within(header("Ciudad")).getByRole("button", {
+    name: "Ciudad: Salta",
+  });
+  expect(button.className).toContain("bg-navy");
+  fireEvent.click(
+    within(header("Ciudad")).getByRole("button", {
+      name: "Quitar el filtro de Ciudad",
+    }),
+  );
+
+  expect(onCity).toHaveBeenCalledWith(undefined);
+});
+
+test("the options list is used from the keyboard: arrows and Enter pick, and the focus is on its search", () => {
+  const { onCity } = showFiltered();
+
+  // A native button opens with Enter or Space, which the browser turns into a click.
+  fireEvent.click(
+    within(header("Ciudad")).getByRole("button", { name: "Ciudad: Todos" }),
+  );
+  const search = screen.getByPlaceholderText("Buscar…");
+  fireEvent.keyDown(search, { key: "ArrowDown" });
+  fireEvent.keyDown(search, { key: "Enter" });
+
+  expect(onCity).toHaveBeenCalledWith("jujuy");
+});
+
+test("a filter neither sorts nor resizes", () => {
+  const { onCity } = showFiltered();
+
+  fireEvent.click(
+    within(header("Ciudad")).getByRole("button", { name: "Ciudad: Todos" }),
+  );
+  fireEvent.click(screen.getByRole("option", { name: "Salta" }));
+  fireEvent.click(within(header("Cliente")).getByRole("searchbox"));
+
+  expect(onCity).toHaveBeenCalledTimes(1);
+  expect(push).not.toHaveBeenCalled();
+  expect(localStorage.getItem(KEY)).toBeNull();
+  // The header still has its sort button, apart from the filters.
+  expect(
+    within(header("Cliente")).getByRole("button", { name: "Cliente" }),
+  ).toBeTruthy();
+});
+
+test("with filters and no rows the header stays above the empty state", () => {
+  const { onCity } = showFiltered({ city: { value: "salta" } }, []);
+
+  screen.getByText("No hay clientes.");
+  expect(screen.getByRole("table")).toBeTruthy();
+  expect(screen.queryByRole("checkbox")).toBeNull();
+  fireEvent.click(
+    within(header("Ciudad")).getByRole("button", {
+      name: "Quitar el filtro de Ciudad",
+    }),
+  );
+  expect(onCity).toHaveBeenCalledWith(undefined);
 });

@@ -339,3 +339,21 @@ test("a rename that cannot reach the server shows a notice and keeps the saved n
   screen.getByText("No pudimos guardar. Revisá la conexión y probá de nuevo.");
   expect((field as HTMLInputElement).value).toBe("Oficina");
 });
+
+test("on a phone the names get room: a category's moves under its buttons, a subcategory's has no minimum width", () => {
+  renderTree();
+  fireEvent.click(
+    screen.getByRole("button", { name: "Subcategorías de Escolar" }),
+  );
+
+  const category = screen
+    .getByRole("textbox", { name: "Nombre de la categoría Escolar" })
+    .closest(".order-last") as HTMLElement;
+  expect(category.classList).toContain("w-full");
+  expect(category.classList).toContain("sm:order-none");
+
+  const subcategory = screen.getByRole("textbox", {
+    name: "Nombre de la subcategoría Mochilas",
+  });
+  expect(subcategory.closest(".min-w-48")).toBeNull();
+});

@@ -5,6 +5,8 @@ import { useId, type ReactNode } from "react";
 
 import { Picker, type PickerOption } from "@/ui/Picker";
 
+import { NO_CATEGORY } from "./catalogQuery";
+
 import {
   categoryPath,
   type CategoryChoice,
@@ -122,32 +124,21 @@ export function CategoryPickerButton({
   );
 }
 
-// The value of "Todas las categorías": the picker has no empty option value.
-const ALL = "__all";
-
 type FilterCategory = { slug: string; name: string; depth: 0 | 1 };
 
-// The category filter of a list, with the same searchable list as the form: "Todas las categorías", then each category
-// as "Todo <Categoría>" (it and its subcategories) followed by its subcategories. The value is a slug, "" for all.
-export function CategoryFilter({
-  label,
-  categories,
-  value,
-  onChange,
-  className = "",
-}: {
-  // The accessible name.
-  label: string;
-  categories: FilterCategory[];
-  value: string;
-  onChange: (slug: string) => void;
-  className?: string;
-}) {
+// The options of the category filter of the list: the products without a category, then each category as
+// "Todo <Categoría>" (it and its subcategories) followed by its subcategories. The value is a slug.
+export function categoryFilterOptions(
+  categories: FilterCategory[],
+): PickerOption[] {
   let parent = "";
   const options: PickerOption[] = [
-    { value: ALL, label: "Todas las categorías" },
+    {
+      value: NO_CATEGORY,
+      label: "Sin categoría",
+      note: "ocultos en la tienda",
+    },
   ];
-  const paths = new Map<string, string>([[ALL, "Todas las categorías"]]);
   for (const category of categories) {
     if (category.depth === 0) {
       parent = category.name;
@@ -156,39 +147,13 @@ export function CategoryFilter({
         label: `Todo ${category.name}`,
         note: "con subcategorías",
       });
-      paths.set(category.slug, `Todo ${category.name}`);
     } else {
       options.push({
         value: category.slug,
         label: category.name,
         note: `en ${parent}`,
       });
-      paths.set(category.slug, `${parent} › ${category.name}`);
     }
   }
-  const shown = paths.get(value || ALL) ?? paths.get(ALL)!;
-
-  return (
-    <div className={`min-w-0 ${className}`}>
-      <Picker
-        label={label}
-        placeholder="Buscar categoría…"
-        emptyText="No hay categorías con ese nombre."
-        options={options}
-        onPick={(picked) => onChange(picked === ALL ? "" : picked)}
-      >
-        <button
-          type="button"
-          aria-label={`${label}: ${shown}`}
-          className={`relative h-12 w-full rounded-md border-2 border-navy bg-white pr-11 pl-3.5 text-left text-body ${focus}`}
-        >
-          <span className="block truncate text-ink">{shown}</span>
-          <ChevronDown
-            aria-hidden="true"
-            className="pointer-events-none absolute top-1/2 right-3.5 size-5 -translate-y-1/2 text-navy"
-          />
-        </button>
-      </Picker>
-    </div>
-  );
+  return options;
 }

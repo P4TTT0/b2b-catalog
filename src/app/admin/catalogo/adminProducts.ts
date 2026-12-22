@@ -8,7 +8,13 @@ import { byPosition, imageUrl } from "@/catalog/products";
 import { searchWords } from "@/catalog/search";
 
 import { mostCommon } from "./mostCommon";
-import { FILTERS, type CatalogFilter, type CatalogQuery } from "./catalogQuery";
+import {
+  NO_CATEGORY,
+  PILLS,
+  visibleQuery,
+  type CatalogQuery,
+  type Pill,
+} from "./catalogQuery";
 
 const SEARCH_HEADER = "x-catalog-search";
 
@@ -50,59 +56,54 @@ const countColumns = "code, product_images(id), product_reviews(product_id)";
 
 type Client = Awaited<ReturnType<typeof createSessionClient>>;
 
-// What the list, its page and the counters of the filters share: the search and the category narrow every one of them.
-function base(
+// What the list, its page and every counter share: the search, the category and the column filters. The unlisted view
+// is Ventas 32's decision and read only, so only the search narrows it. Without a category a product is listed but the
+// site hides it, so that view starts from the listed products and every other one from what the site shows. A product
+// is new through its "new until" day, in Argentina's date (today).
+function filtered(
   client: Client,
-  categoryIds: string[] | undefined,
-  q: string | undefined,
+  tree: CategoryNode[],
+  query: CatalogQuery,
+  today: string,
   columns: string,
   head: boolean,
 ) {
-  let query = client.from("products").select(columns, { count: "exact", head });
-  if (categoryIds) query = query.in("category_id", categoryIds);
-  const words = q ? searchWords(q) : [];
-  for (const word of words) query = query.ilike("search_text", `%${word}%`);
+  let rows = client.from("products").select(columns, { count: "exact", head });
+  const words = query.q ? searchWords(query.q) : [];
+  for (const word of words) rows = rows.ilike("search_text", `%${word}%`);
   // For the match_rank computed field, which takes only the row: it reads the search from this header.
-  if (words.length > 0) query = query.setHeader(SEARCH_HEADER, words.join(" "));
-  return query;
+  if (words.length > 0) rows = rows.setHeader(SEARCH_HEADER, words.join(" "));
+  if (query.unlisted) return rows.eq("is_listed", false);
+
+  if (query.category === NO_CATEGORY) {
+    rows = rows.eq("is_listed", true).is("category_id", null);
+  } else {
+    rows = rows.eq("is_active", true);
+    // An unknown category slug narrows nothing.
+    const ids = query.category && scopeOf(tree, query.category)?.ids;
+    if (ids) rows = rows.in("category_id", ids);
+  }
+  if (query.photo) {
+    rows =
+      query.photo === "sin"
+        ? rows.is("product_images", null)
+        : rows.not("product_images", "is", null);
+  }
+  if (query.sale) {
+    rows =
+      query.sale === "si"
+        ? rows.not("discount_percent", "is", null)
+        : rows.is("discount_percent", null);
+  }
+  if (query.soldOut) rows = rows.eq("sold_out", query.soldOut === "si");
+  if (query.review) rows = rows.not("product_reviews", "is", null);
+  if (query.novelty) rows = rows.gte("new_until", today);
+  return rows;
 }
 
-type Base = ReturnType<typeof base>;
+type CategoryNode = Awaited<ReturnType<typeof getCategoryTree>>[number];
 
-// "Visible" is what the public site shows (is_active). Without a category a product is listed but hidden, and the
-// unlisted ones are Ventas 32's decision: each has its own view. A product is new through its "new until" day, in
-// Argentina's date (today).
-function narrowed(
-  query: Base,
-  filter: CatalogFilter | undefined,
-  unlisted: boolean,
-  today: string,
-): Base {
-  if (unlisted) return query.eq("is_listed", false);
-  if (filter === "sin-categoria") {
-    return query.eq("is_listed", true).is("category_id", null);
-  }
-  const visible = query.eq("is_active", true);
-  switch (filter) {
-    case "sin-foto":
-      return visible.is("product_images", null);
-    case "revisar":
-      return visible.not("product_reviews", "is", null);
-    case "agotados":
-      return visible.eq("sold_out", true);
-    case "novedades":
-      return visible.gte("new_until", today);
-    case "oferta":
-      return visible.not("discount_percent", "is", null);
-    default:
-      return visible;
-  }
-}
-
-export type CatalogCounts = Record<
-  CatalogFilter | "visible" | "unlisted",
-  number
->;
+export type CatalogCounts = Record<Pill["id"] | "visible" | "unlisted", number>;
 
 export type CatalogPage = {
   rows: AdminProductRow[];
@@ -146,19 +147,12 @@ export async function getCatalogPage(
     getCategoryTree(),
     createSessionClient(),
   ]);
-  const ids = query.category ? scopeOf(tree, query.category)?.ids : undefined;
   const today = argentinaToday();
-
   const { order } = query;
   const from = (query.page - 1) * query.pageSize;
   // One more row on each side, only to know the neighbours of the first and the last.
   const start = Math.max(0, from - 1);
-  let list = narrowed(
-    base(client, ids, query.q, rowColumns, false),
-    query.filter,
-    query.unlisted,
-    today,
-  );
+  let list = filtered(client, tree, query, today, rowColumns, false);
   // A column the admin chose replaces the match rank; products without a price go last either way.
   if (order?.column === "price") {
     list = list.order("product_prices(price)", {
@@ -176,30 +170,33 @@ export async function getCatalogPage(
     .range(start, from + query.pageSize)
     .overrideTypes<RowRecord[], { merge: false }>();
 
-  const count = (filter: CatalogFilter | undefined, unlisted = false) =>
-    narrowed(
-      base(client, ids, query.q, countColumns, true),
-      filter,
-      unlisted,
-      today,
-    );
-  const [page, visible, unlisted, ...byFilter] = await Promise.all([
+  // Each counter is the view you would get with the current filters and its own condition.
+  const count = (view: CatalogQuery) =>
+    filtered(client, tree, view, today, countColumns, true);
+  const [page, visible, unlisted, ...byPill] = await Promise.all([
     listing,
-    count(undefined),
-    count(undefined, true),
-    ...FILTERS.map((filter) => count(filter)),
+    count(visibleQuery(query)),
+    count({ ...query, unlisted: true }),
+    ...PILLS.map((pill) =>
+      count({ ...query, ...pill.narrows, unlisted: false }),
+    ),
   ]);
-  for (const result of [visible, unlisted, ...byFilter]) {
+  for (const result of [visible, unlisted, ...byPill]) {
     if (result.error) throw result.error;
   }
   // A page past the last one: PostgREST answers with an error instead of an empty list.
   if (page.error && page.error.code !== "PGRST103") throw page.error;
 
+  // The listing counts every row of the view. A page past the last one has no count: ask for it.
+  const total = page.error
+    ? ((await count(query)).count ?? 0)
+    : (page.count ?? 0);
+
   const counts = {
     visible: visible.count ?? 0,
     unlisted: unlisted.count ?? 0,
     ...Object.fromEntries(
-      FILTERS.map((filter, index) => [filter, byFilter[index].count ?? 0]),
+      PILLS.map((pill, index) => [pill.id, byPill[index].count ?? 0]),
     ),
   } as CatalogCounts;
   // The page window is [from, from + size): what lies outside it is the neighbours.
@@ -211,7 +208,7 @@ export async function getCatalogPage(
     rows: window.map((row) => toRow(row, today)),
     before: window.length > 0 ? before : undefined,
     after,
-    total: query.unlisted ? counts.unlisted : counts[query.filter ?? "visible"],
+    total,
     counts,
     categories: tree.flatMap((node) => [
       { slug: node.slug, name: node.name, depth: 0 as const },
