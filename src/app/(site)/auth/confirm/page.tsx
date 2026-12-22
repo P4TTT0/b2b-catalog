@@ -13,7 +13,6 @@ export default function ConfirmPage({ searchParams }: Props) {
     // No bottom padding of its own: SiteShell already leaves pb-24 above the footer.
     <main className="page-width pt-10">
       <div className="mx-auto flex w-full max-w-170 flex-col gap-6">
-        {/* No page snapping: on phones the keyboard leaves room for one field, and each swipe would jump a whole section. */}
         <div className="flex flex-col gap-2">
           <h1 className="text-section text-navy">Completá tus datos</h1>
           <p className="text-muted">

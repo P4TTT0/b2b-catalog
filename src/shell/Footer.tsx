@@ -23,7 +23,7 @@ const pressable =
 // the cart live in the header.
 export function Footer() {
   return (
-    <footer className="scalloped-top snap-end snap-always bg-navy text-white">
+    <footer className="scalloped-top bg-navy text-white">
       <div className="page-width flex flex-col gap-6 pt-8 pb-6">
         <div className="flex flex-col items-center gap-6 sm:flex-row sm:justify-between">
           <span className="flex items-center gap-2.5">
