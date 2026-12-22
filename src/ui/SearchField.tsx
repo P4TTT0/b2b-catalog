@@ -17,6 +17,7 @@ export function SearchField({
   normalize,
   onSearch,
   pending = false,
+  compact = false,
 }: {
   id: string;
   // Both the placeholder and the (visually hidden) label.
@@ -25,6 +26,8 @@ export function SearchField({
   normalize: (typed: string) => string;
   onSearch: (search: string) => void;
   pending?: boolean;
+  // A smaller field that fills its container, for a table header.
+  compact?: boolean;
 }) {
   const [typed, setTyped] = useState(value);
   const [served, setServed] = useState(value);
@@ -55,7 +58,7 @@ export function SearchField({
   }, [typed, value, normalize, onSearch]);
 
   return (
-    <div className="relative min-w-0 flex-1 basis-72">
+    <div className={`relative min-w-0 ${compact ? "" : "flex-1 basis-72"}`}>
       <label htmlFor={id} className="sr-only">
         {label}
       </label>
@@ -70,7 +73,7 @@ export function SearchField({
         onChange={(event) => setTyped(event.target.value)}
         placeholder={label}
         autoComplete="off"
-        className={`h-12 w-full rounded-md border-2 border-navy bg-white pr-12 pl-11 text-body text-ink placeholder:text-muted [&::-webkit-search-cancel-button]:hidden ${focus}`}
+        className={`${compact ? "h-10 pl-9 text-small" : "h-12 pl-11 text-body"} w-full rounded-md border-2 border-navy bg-white pr-12 text-ink placeholder:text-muted [&::-webkit-search-cancel-button]:hidden ${focus}`}
       />
       {pending ? (
         <LoaderCircle

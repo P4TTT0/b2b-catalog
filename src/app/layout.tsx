@@ -31,7 +31,7 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
-    // scroll-pt: the store header's height plus a small gap, so snapped sections, anchors and focused elements stay clear of it.
+    // scroll-pt: the store header's height plus a small gap, so anchors and focused elements stay clear of it.
     // --notice-height is the account strip inside the header, set by NoticeStrip while it shows.
     // Harmless in /admin, which has no sticky header and no anchors, so it stays on <html>.
     <html

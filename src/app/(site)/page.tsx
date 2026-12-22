@@ -13,7 +13,6 @@ import { ProductRail, ProductRailSkeleton } from "@/catalog/ProductRail";
 import { organizationData } from "@/catalog/seo";
 import { findSiteSettings } from "@/settings/siteSettings";
 import { PencilDoodle } from "@/shell/PencilDoodle";
-import { ScrollSnap } from "@/shell/ScrollSnap";
 import { buttonClasses } from "@/ui/Button";
 import { JsonLd } from "@/ui/JsonLd";
 
@@ -26,11 +25,8 @@ export default function HomePage() {
 
   return (
     <main className="flex flex-col gap-14 pt-4 lg:gap-20 lg:pt-8">
-      {/* Page snapping: each section settles centered. */}
-      <ScrollSnap />
       <PencilDoodle />
-      {/* First stop, the top of the page: the margin puts the snap position above 0, so it clamps there. */}
-      <div className="page-width snap-start snap-always scroll-mt-10">
+      <div className="page-width">
         <Hero news={news} />
       </div>
       <Suspense
@@ -86,12 +82,26 @@ function NewsSection({ products }: { products: Promise<Product[]> }) {
 }
 
 function NewsBand({ children }: { children: ReactNode }) {
+  return <PaperBand paper="bg-crumpled-blush">{children}</PaperBand>;
+}
+
+function OffersBand({ children }: { children: ReactNode }) {
+  return <PaperBand paper="bg-crumpled-mint">{children}</PaperBand>;
+}
+
+// A band of crumpled paper with torn edges, holding a notebook page. paper is a bg-crumpled-* utility.
+function PaperBand({
+  paper,
+  children,
+}: {
+  paper: string;
+  children: ReactNode;
+}) {
   return (
     <div className="torn-paper-shadow">
-      <div className="torn-paper bg-crumpled-blush">
+      <div className={`torn-paper ${paper}`}>
         <div className="page-width">
-          {/* The snap stop is the notebook page, not the taller band: a stop taller than the screen scrolls freely. */}
-          <div className="flex snap-center snap-always flex-col gap-6 rounded-lg bg-paper px-4 pt-5 pb-7 shadow-panel lg:gap-5 lg:px-8 lg:pt-4">
+          <div className="flex flex-col gap-6 rounded-lg bg-paper px-4 pt-5 pb-7 shadow-panel lg:gap-5 lg:px-8 lg:pt-4">
             <div aria-hidden="true" className="bg-notebook-holes h-4" />
             {children}
           </div>
@@ -129,7 +139,7 @@ async function CatalogSampleSection({
   const sample = await getCatalogSample();
   if (sample.length === 0) return null;
   return (
-    <OffersBand>
+    <PlainBand>
       <ProductRail
         id="catalog-sample"
         title="Conocé nuestros productos"
@@ -137,7 +147,7 @@ async function CatalogSampleSection({
         linkLabel="Ver catálogo"
         products={sample}
       />
-    </OffersBand>
+    </PlainBand>
   );
 }
 
@@ -146,14 +156,14 @@ async function CategoriesSection() {
   const categories = await getCategories();
   if (categories.length === 0) return null;
   return (
-    <OffersBand>
+    <PlainBand>
       <CategoryGrid categories={categories} />
-    </OffersBand>
+    </PlainBand>
   );
 }
 
-function OffersBand({ children }: { children: ReactNode }) {
-  return <div className="page-width snap-center snap-always">{children}</div>;
+function PlainBand({ children }: { children: ReactNode }) {
+  return <div className="page-width">{children}</div>;
 }
 
 // The media queries match Tailwind's lg (64rem), so the photo switches with the layout even with a larger default font.

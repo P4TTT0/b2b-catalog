@@ -242,9 +242,7 @@ test("an admin's panel links to the panel and its sections, with what waits in e
   );
   const catalog = screen.getByRole("link", { name: /Catálogo/ });
   expect(catalog.textContent).toContain("48 productos sin categoría");
-  expect(catalog.getAttribute("href")).toBe(
-    "/admin/catalogo?filtro=sin-categoria",
-  );
+  expect(catalog.getAttribute("href")).toBe("/admin/catalogo?categoria=_sin");
   expect(
     screen.getByRole("link", { name: /Configuración/ }).textContent,
   ).toMatch(/Mínimo: \$\s?130\.000 \+ IVA/);

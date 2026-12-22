@@ -23,7 +23,10 @@ import {
   type ReactNode,
 } from "react";
 import { DRAG_THRESHOLD, isPrimaryPress } from "./useReorderDrag";
+import { HeaderFilter, type ColumnFilter } from "./HeaderFilter";
 import { useColumnWidths, type ColumnWidths } from "./useColumnWidths";
+
+export type { ColumnFilter };
 
 export type Column<Row extends RowData> = {
   id: string;
@@ -40,6 +43,8 @@ export type Column<Row extends RowData> = {
   sortable?: true;
   // Cannot be resized (an actions column).
   fixed?: true;
+  // Puts a filter under the header label. It lives in the caller's state (the address, on the server); see ColumnFilter.
+  filter?: ColumnFilter;
 };
 
 const MIN_WIDTH = 80;
@@ -201,7 +206,9 @@ export function DataTable<Row extends RowData>({
     state: { columnSizing: widths },
   });
 
-  if (rows.length === 0) return <>{empty}</>;
+  // With filters the header stays, or the one that narrowed the rows to none could not be cleared.
+  const filterable = columns.some((column) => column.filter);
+  if (rows.length === 0 && !filterable) return <>{empty}</>;
 
   const sortOnServer = (columnId: string, sorted: "asc" | "desc" | false) => {
     const next =
@@ -320,16 +327,18 @@ export function DataTable<Row extends RowData>({
                 scope="col"
                 className="sticky top-0 z-10 border-b-2 border-divider bg-surface py-1 pl-3"
               >
-                <RowCheckbox
-                  label={selection.allLabel}
-                  checked={allSelected}
-                  indeterminate={selection.selected.size > 0 && !allSelected}
-                  onChange={() =>
-                    selection.onChange(
-                      allSelected ? new Set() : new Set(rows.map(rowId)),
-                    )
-                  }
-                />
+                {rows.length > 0 && (
+                  <RowCheckbox
+                    label={selection.allLabel}
+                    checked={allSelected}
+                    indeterminate={selection.selected.size > 0 && !allSelected}
+                    onChange={() =>
+                      selection.onChange(
+                        allSelected ? new Set() : new Set(rows.map(rowId)),
+                      )
+                    }
+                  />
+                )}
               </th>
             )}
             {table
@@ -390,6 +399,7 @@ export function DataTable<Row extends RowData>({
                     ) : (
                       label
                     )}
+                    {column.filter && <HeaderFilter filter={column.filter} />}
                     {!column.fixed && column.width !== undefined && (
                       <div
                         role="separator"
@@ -417,6 +427,11 @@ export function DataTable<Row extends RowData>({
           </tr>
         </thead>
         <tbody className="[&>tr:last-child>td]:border-b-0">
+          {rows.length === 0 && (
+            <tr>
+              <td colSpan={columns.length + (selection ? 1 : 0)}>{empty}</td>
+            </tr>
+          )}
           {table.getRowModel().rows.map((row) => (
             <tr
               key={row.id}

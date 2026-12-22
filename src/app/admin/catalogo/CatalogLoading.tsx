@@ -27,7 +27,7 @@ type Loading = {
 
 const LoadingContext = createContext<Loading | null>(null);
 
-// Lets whatever starts a navigation (the toolbar, the filters, the pages, the tabs) tell the body that new content is on
+// Lets whatever starts a navigation (the column filters, the pills, the pages, the tabs) tell the body that new content is on
 // its way, without either knowing about the other.
 export function CatalogLoadingProvider({ children }: { children: ReactNode }) {
   const [pending, start] = useTransition();
