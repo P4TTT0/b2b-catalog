@@ -183,7 +183,9 @@ export function SoldOutSwitch({
   );
 }
 
-// Appears over the table while rows are selected: what to do with all of them at once.
+// Appears over the table while rows are selected: what to do with all of them at once. Rows are ticked top to bottom,
+// so it sticks to the top of the screen while the table scrolls by: under the phone's admin bar (62 px: 44 px button,
+// 8 px padding each side and its 2 px border), and below that bar and the admin rail (z-5, under their z-10).
 function SelectionBar({
   count,
   categories,
@@ -201,7 +203,7 @@ function SelectionBar({
     <div
       role="region"
       aria-label="Acciones sobre la selección"
-      className="flex flex-wrap items-center gap-x-4 gap-y-2 bg-navy px-6 py-3 text-white"
+      className="sticky top-15.5 z-5 flex flex-wrap items-center gap-x-4 gap-y-2 bg-navy px-6 py-3 text-white lg:top-0"
     >
       <strong>
         {count} {count === 1 ? "seleccionado" : "seleccionados"}
