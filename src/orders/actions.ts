@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 
 import { createSessionClient } from "@/auth/sessionClient";
 import { getViewer } from "@/auth/viewer";
+import { emailErrorDetails } from "@/email/emailErrorDetails";
 import { orderCopyEmail, orderEmail } from "@/email/orderEmail";
 import { sendEmail } from "@/email/sendEmail";
 import { getSiteSettings } from "@/settings/siteSettings";
@@ -124,12 +125,7 @@ function sendFailure(error: unknown): CartActionResult {
 // Only the code and status are logged: an error message can carry an address.
 // The order id is logged so a failed email can be recovered by hand.
 function logEmailFailure(what: string, orderId: string, error: unknown) {
-  const { code, status, responseCode } = error as {
-    code?: string;
-    status?: number;
-    responseCode?: number;
-  };
-  console.error(what, { orderId, code, status: status ?? responseCode });
+  console.error(what, { orderId, ...emailErrorDetails(error) });
 }
 
 // The order is already saved, so a failure here is reported instead of undoing it. The distributor's email is what

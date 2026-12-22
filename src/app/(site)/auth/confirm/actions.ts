@@ -5,6 +5,9 @@ import { redirect } from "next/navigation";
 import { createAdminClient } from "@/auth/adminClient";
 import { CAPTCHA_FAILED, captchaToken } from "@/auth/captcha";
 import { createSessionClient } from "@/auth/sessionClient";
+import { emailErrorDetails } from "@/email/emailErrorDetails";
+import { newClientEmail } from "@/email/newClientEmail";
+import { sendEmail } from "@/email/sendEmail";
 import { REDIRECTS } from "./redirects";
 import { validateRegistration, type Errors, type Values } from "./registration";
 
@@ -123,7 +126,38 @@ async function register(
     logFailure("Signing in after registration failed", error);
   }
 
+  // After the sign-in, so a slow mail server never delays the user's session.
+  await notifyAdmin(userId, email, values);
+
   return REDIRECTS.confirmed;
+}
+
+// The client is already registered, so a failed notice is only logged. This is the one place a client becomes
+// pending: the token is single use and a user that already has a client is refused above, so it runs once per client.
+async function notifyAdmin(userId: string, email: string, values: Values) {
+  try {
+    const siteUrl = process.env.SITE_URL;
+    const to = process.env.ORDER_EMAIL_TO;
+    if (!siteUrl || !to) {
+      const missing = [!siteUrl && "SITE_URL", !to && "ORDER_EMAIL_TO"].filter(
+        Boolean,
+      );
+      console.error(
+        "Could not email the new client notice: missing",
+        missing.join(", "),
+      );
+      return;
+    }
+    await sendEmail({
+      to,
+      ...newClientEmail(siteUrl, { id: userId, email, ...values }),
+    });
+  } catch (error) {
+    console.error("Could not email the new client notice", {
+      userId,
+      ...emailErrorDetails(error),
+    });
+  }
 }
 
 // Clears this browser's session cookies only: the user may be an existing client with other sessions.

@@ -308,15 +308,16 @@ The server action runs in this order:
 3. Guard: if the user already has a `clients` or `admins` row, or the check fails, drop this browser's session (`signOut({ scope: "local" })`, so their other sessions stay) and stop with the generic message. Nothing is changed or deleted, because only users this flow created may be deleted.
 4. `register_client(...)` with the secret key.
 5. `auth.admin.updateUserById` sets the password. Auth deletes every session of the user when the password changes, including the one from `verifyOtp`, so nobody keeps a session from before. That covers whoever signed up with this email first and signed in with their own password.
-6. `signInWithPassword` with the new password gives the user a fresh session in the cookies, so a completed registration lands logged in. If it fails the registration stays and the user logs in by hand.
-7. On any failure in 4 and 5, the local session is dropped first (no cookie may outlive the user), then `auth.admin.deleteUser` removes the user (the client row goes with it by cascade) and one generic message is shown, with no hint about CUITs. The user starts again from `/ingresar`.
+6. Once the password is set, the admin is emailed to `ORDER_EMAIL_TO` with the store details and a link to `/admin/clientes/<id>` (`src/email/newClientEmail.ts`). This is the only moment a client becomes pending, so it fires once per client: an unconfirmed sign-up sends nothing, and step 3 refuses a user that already has a client. A failed email is logged and the registration stands.
+7. `signInWithPassword` with the new password gives the user a fresh session in the cookies, so a completed registration lands logged in. If it fails the registration stays and the user logs in by hand.
+8. On any failure in 4 and 5, the local session is dropped first (no cookie may outlive the user), then `auth.admin.deleteUser` removes the user (the client row goes with it by cascade) and one generic message is shown, with no hint about CUITs. The user starts again from `/ingresar`.
 
-Known gap: if the guard check in step 3 fails after `verifyOtp`, or `deleteUser` fails in step 7, the user stays confirmed with no client. A new `signUp` then answers `user_already_exists` and sends nothing, so `/ingresar` shows the "check your email" screen but no email arrives. A failed guard does not delete the user on purpose: it means we cannot tell whether they are an existing client or an admin. Fix by hand: delete the user in the Supabase dashboard (Authentication > Users). The failure message shows the distributor's email, so the user can ask for it.
+Known gap: if the guard check in step 3 fails after `verifyOtp`, or `deleteUser` fails in step 8, the user stays confirmed with no client. A new `signUp` then answers `user_already_exists` and sends nothing, so `/ingresar` shows the "check your email" screen but no email arrives. A failed guard does not delete the user on purpose: it means we cannot tell whether they are an existing client or an admin. Fix by hand: delete the user in the Supabase dashboard (Authentication > Users). The failure message shows the distributor's email, so the user can ask for it.
 
 Why:
 
 - `register_client` is `service_role` only. `signUp` is public and the publishable key ships to the browser, so anyone could confirm their own email and call it through the API: an error with the CUIT versus success would tell which CUITs are registered, and it could claim a real business's CUIT.
-- The user is deleted on failure (steps 4 to 6) because someone can sign up with another person's email and their own password. If the victim's confirmation failed halfway, that password would survive on a confirmed account. Deleting also frees the user from a spent link.
+- The user is deleted on failure (steps 4 and 5) because someone can sign up with another person's email and their own password. If the victim's confirmation failed halfway, that password would survive on a confirmed account. Deleting also frees the user from a spent link.
 
 Setup:
 
