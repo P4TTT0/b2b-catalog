@@ -408,6 +408,15 @@ test("the ended notice stays out of the date field, so the date can be read", ()
   expect(date.parentElement?.contains(screen.getByText("Venció"))).toBe(false);
 });
 
+test("on a phone the list and sale prices stack, so the sale price input keeps its width", () => {
+  renderPanel({ salePrice: 17520 });
+
+  const grid = field("Precio de oferta").closest(".grid") as HTMLElement;
+  expect(grid.contains(screen.getByText("Precio de lista"))).toBe(true);
+  expect(grid.classList).not.toContain("grid-cols-2");
+  expect(grid.classList).toContain("sm:grid-cols-2");
+});
+
 test("an offer that ends today still counts", () => {
   renderPanel({ salePrice: 17520, saleUntil: "2026-11-18" });
 

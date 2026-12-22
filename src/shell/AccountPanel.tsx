@@ -12,6 +12,11 @@ import { useEffect, useRef, useState } from "react";
 
 import type { Viewer } from "@/auth/viewer";
 import {
+  catalogHref,
+  catalogQueryFrom,
+  NO_CATEGORY,
+} from "@/app/admin/catalogo/catalogQuery";
+import {
   formatPrice,
   formatUnitPrice,
   formatWholeNumber,
@@ -391,7 +396,7 @@ function adminTiles(summary: AdminSummary): AdminTile[] {
     {
       href:
         unfiled > 0
-          ? "/admin/catalogo?filtro=sin-categoria"
+          ? catalogHref(catalogQueryFrom({ categoria: NO_CATEGORY }))
           : "/admin/catalogo",
       label: "Catálogo",
       detail:

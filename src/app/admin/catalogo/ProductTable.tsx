@@ -5,7 +5,10 @@ import Image from "next/image";
 import { useRouter } from "next/navigation";
 import {
   type ComponentProps,
+  useCallback,
+  useEffect,
   useMemo,
+  useRef,
   useOptimistic,
   useState,
   useTransition,
@@ -13,12 +16,13 @@ import {
 
 import { formatPrice } from "@/catalog/price";
 import { Badge } from "@/ui/Badge";
+import { searchFrom } from "@/catalog/search";
 import { DataTable, type Column } from "@/ui/DataTable";
 
 import { LoadingLink, useCatalogLoading } from "./CatalogLoading";
-import { CategoryPickerButton } from "./CategoryPicker";
+import { CategoryPickerButton, categoryFilterOptions } from "./CategoryPicker";
 import { assignCategory, markSoldOut, setSoldOut } from "./actions";
-import type { AdminProductRow } from "./adminProducts";
+import type { AdminProductRow, CatalogPage } from "./adminProducts";
 import {
   CATALOG_TABLE_ID,
   catalogHref,
@@ -34,6 +38,9 @@ import { uploadPhotos } from "./photoUpload";
 import { useReport, useSave } from "./useSave";
 
 const focus = "focus-ring";
+// The text of the search the URL carries: "" when it has no word to search.
+const normalizeSearch = (typed: string) => searchFrom(typed) ?? "";
+
 const chip =
   "inline-block rounded-full border-[1.5px] px-2 text-[11px] leading-5 font-bold whitespace-nowrap";
 
@@ -236,6 +243,7 @@ export function ProductTable({
   selected,
   readOnly,
   categories,
+  filterCategories,
 }: {
   rows: AdminProductRow[];
   // The view the rows belong to: the sort links keep it.
@@ -246,13 +254,55 @@ export function ProductTable({
   readOnly: boolean;
   // Every category and subcategory, to name where each product is filed.
   categories: CategoryChoice[];
+  // The same, by slug, for the category filter.
+  filterCategories: CatalogPage["categories"];
 }) {
   const router = useRouter();
   const save = useSave();
-  const { start } = useCatalogLoading();
+  const { pending, start } = useCatalogLoading();
   const [, startTransition] = useTransition();
-  // The codes ticked on this page. The page keys the table by its view, so a new page, search or filter starts empty.
+  // The codes ticked on this page. A new view (page, search or filter) starts empty; opening the drawer keeps them.
   const [marked, setTicked] = useState<Set<string>>(new Set());
+  const view = catalogHref(query);
+  // The view now on screen: a save that fails after the view changed must not tick rows of the old one.
+  const currentView = useRef(view);
+  useEffect(() => {
+    currentView.current = view;
+  }, [view]);
+  const [markedView, setMarkedView] = useState(view);
+  if (markedView !== view) {
+    setMarkedView(view);
+    setTicked(new Set());
+  }
+  // The filters show the choice at once, while the URL catches up.
+  const [filters, showFilters] = useOptimistic(
+    query,
+    (current, changes: Partial<CatalogQuery>) => ({ ...current, ...changes }),
+  );
+  // The view the next change builds on: the last one asked for, so two changes in a row (or a search that lands after
+  // a pick) add up instead of the second dropping the first. Once nothing is loading it is the view the URL has.
+  const latest = useRef(query);
+  useEffect(() => {
+    if (!pending) latest.current = query;
+  }, [pending, query]);
+  // The filters live in the URL, so a reload and the back button keep them; the page starts over and the open product
+  // closes. The current rows stay on screen while the new ones load.
+  const filterBy = useCallback(
+    (changes: Partial<CatalogQuery>, shown = true) => {
+      const next = { ...latest.current, ...changes, page: 1 };
+      latest.current = next;
+      start(() => {
+        if (shown) showFilters(changes);
+        router.replace(catalogHref(next), { scroll: false });
+      });
+    },
+    [router, showFilters, start],
+  );
+  const search = useCallback(
+    (q: string) => filterBy({ q: q || undefined }, false),
+    [filterBy],
+  );
+
   const [shown, applyChange] = useOptimistic(
     rows,
     (current, change: RowChange) =>
@@ -263,6 +313,11 @@ export function ProductTable({
             : { ...row, categoryId: change.categoryId }
           : row,
       ),
+  );
+
+  const categoryOptions = useMemo(
+    () => categoryFilterOptions(filterCategories),
+    [filterCategories],
   );
 
   const columns = useMemo<Column<AdminProductRow>[]>(() => {
@@ -280,14 +335,35 @@ export function ProductTable({
       {
         id: "photo",
         header: "Foto",
-        width: 96,
+        width: 120,
         fixed: true,
+        filter: readOnly
+          ? undefined
+          : {
+              type: "options",
+              label: "Foto",
+              options: [
+                { value: "con", label: "Con foto" },
+                { value: "sin", label: "Sin foto" },
+              ],
+              value: filters.photo,
+              onChange: (photo) =>
+                filterBy({ photo: photo as CatalogQuery["photo"] }),
+            },
         cell: (row) => <Photos row={row} />,
       },
       {
         id: "name",
         header: "Producto",
         sortable: true,
+        filter: {
+          type: "text",
+          label: "Buscar por código o nombre",
+          value: query.q ?? "",
+          normalize: normalizeSearch,
+          onChange: search,
+          pending,
+        },
         cell: (row) => (
           <>
             <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
@@ -306,26 +382,55 @@ export function ProductTable({
             </div>
             <span className="text-small text-muted">
               <span className="font-semibold text-ink">{row.code}</span>
-              {" · "}
-              {row.categoryId === null ? (
-                <span
-                  className={`${chip} border-warning bg-warning-bg text-warning`}
-                >
-                  Sin categoría
-                </span>
-              ) : (
-                pathOf(row.categoryId)
-              )}
             </span>
           </>
         ),
       },
       {
+        id: "category",
+        header: "Categoría",
+        width: 200,
+        filter: readOnly
+          ? undefined
+          : {
+              type: "options",
+              label: "Categoría",
+              options: categoryOptions,
+              value: filters.category,
+              onChange: (category) => filterBy({ category }),
+            },
+        cell: (row) =>
+          row.categoryId === null ? (
+            <span
+              className={`${chip} border-warning bg-warning-bg text-warning`}
+            >
+              Sin categoría
+            </span>
+          ) : (
+            <span className="text-small text-muted">
+              {pathOf(row.categoryId)}
+            </span>
+          ),
+      },
+      {
         id: "price",
         header: "Precio",
         align: "right",
-        width: 140,
+        width: 150,
         sortable: true,
+        filter: readOnly
+          ? undefined
+          : {
+              type: "options",
+              label: "Precio",
+              options: [
+                { value: "si", label: "En oferta" },
+                { value: "no", label: "Sin oferta" },
+              ],
+              value: filters.sale,
+              onChange: (sale) =>
+                filterBy({ sale: sale as CatalogQuery["sale"] }),
+            },
         cell: (row) => (
           <span className="font-bold whitespace-nowrap text-ink">
             {row.price === null ? (
@@ -347,8 +452,21 @@ export function ProductTable({
         id: "soldOut",
         header: "Agotado",
         align: "center",
-        width: 120,
+        width: 130,
         fixed: true,
+        filter: readOnly
+          ? undefined
+          : {
+              type: "options",
+              label: "Agotado",
+              options: [
+                { value: "si", label: "Sí" },
+                { value: "no", label: "No" },
+              ],
+              value: filters.soldOut,
+              onChange: (soldOut) =>
+                filterBy({ soldOut: soldOut as CatalogQuery["soldOut"] }),
+            },
         cell: (row) =>
           readOnly ? (
             row.soldOut && <Badge kind="agotado" />
@@ -361,7 +479,20 @@ export function ProductTable({
           ),
       },
     ];
-  }, [applyChange, categories, hrefs, readOnly, save, selected]);
+  }, [
+    applyChange,
+    categories,
+    categoryOptions,
+    filterBy,
+    filters,
+    hrefs,
+    pending,
+    query.q,
+    readOnly,
+    save,
+    search,
+    selected,
+  ]);
 
   // Only what is still on the page: a product that left the list (for example, once filed) is no longer selected.
   const ticked = new Set(
@@ -376,11 +507,14 @@ export function ProductTable({
     task: (codes: string[]) => ReturnType<typeof markSoldOut>,
   ) {
     const codes = [...ticked];
+    const startedIn = view;
     setTicked(new Set());
     startTransition(async () => {
       applyChange({ ...change, codes });
       const result = await save(() => task(codes));
-      if (!result.ok) setTicked(new Set(codes));
+      if (!result.ok && currentView.current === startedIn) {
+        setTicked(new Set(codes));
+      }
     });
   }
 

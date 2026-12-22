@@ -20,6 +20,7 @@
   /* Bases for the crumpled paper texture; multiplied, they read darker. */
   --color-sky: #7dcbf4;
   --color-blush: #ffc7c7;
+  --color-mint: #c2ebcb;
   --color-sale: #15803d;
 
   --color-error: #b42318;
@@ -155,9 +156,24 @@
   background-blend-mode: multiply;
 }
 
+/* The blush photo turned upside down, and the torn edges shifted half a tile,
+   so the offers band right under the news repeats neither its creases nor its tear. */
+@utility bg-crumpled-mint {
+  background: var(--color-mint) url("/textures/crumpled-paper-mint.webp")
+    center / cover;
+  background-blend-mode: multiply;
+  --torn-edge-shift: 640px;
+  --notebook-holes: color-mix(
+    in srgb,
+    var(--color-mint),
+    var(--color-sale) 15%
+  );
+}
+
 /* Ripped top and bottom edges cut from a photo of torn paper (Unsplash License).
    The mask gives the panel the tear's shape and the white fibers sit on it, so the panel reads as the paper under the tear.
    Each texture is 2560 px wide (two mirrored halves) shown at 1280 px, sharp on 2x screens.
+   The halves make flipping the edge a no-op; --torn-edge-shift moves it sideways instead.
    Wrap it in torn-paper-shadow for depth. */
 @utility torn-paper {
   --torn-edge: 102.5px;
@@ -174,9 +190,9 @@
     100% calc(100% - 2 * var(--torn-edge) + 2px),
     1280px var(--torn-edge);
   mask-position:
-    top left,
+    var(--torn-edge-shift, 0) top,
     center,
-    bottom left;
+    var(--torn-edge-shift, 0) bottom;
   mask-repeat: repeat-x, no-repeat, repeat-x;
 
   &::before,
@@ -187,6 +203,7 @@
     height: var(--torn-edge);
     background-repeat: repeat-x;
     background-size: 1280px var(--torn-edge);
+    background-position-x: var(--torn-edge-shift, 0);
     pointer-events: none;
   }
   &::before {
@@ -204,11 +221,11 @@
   filter: drop-shadow(0 3px 4px rgb(10 36 99 / 0.22));
 }
 
-/* Punched holes along the top of a notebook page. */
+/* Punched holes along the top of a notebook page, rose unless the paper around it sets --notebook-holes. */
 @utility bg-notebook-holes {
   background-image: radial-gradient(
     circle,
-    var(--color-rose) 0 7px,
+    var(--notebook-holes, var(--color-rose)) 0 7px,
     transparent 7.5px
   );
   background-size: 34px 100%;
