@@ -5,13 +5,13 @@ import { formatWholeNumber } from "@/catalog/price";
 import { LoadingLink } from "./CatalogLoading";
 
 const pill =
-  "flex min-h-10 items-center gap-2 rounded-full border-2 py-1 pr-2 pl-4 font-bold transition-colors focus-ring";
+  "flex min-h-8 items-center gap-1.5 rounded-full border-2 py-0.5 pr-1 pl-3 text-product transition-colors focus-ring";
 
 // The count inside a pill: a small capsule that reads apart from the label.
 function Count({ value, active }: { value: number; active: boolean }) {
   return (
     <span
-      className={`min-w-7 rounded-full px-2 text-center text-small font-bold tabular-nums ${
+      className={`min-w-6 rounded-full px-1.5 text-center text-small font-bold tabular-nums ${
         active ? "bg-white text-navy" : "bg-surface text-muted"
       }`}
     >
@@ -27,9 +27,8 @@ export function FilterPill({
   label,
   count,
   active,
-  className = "",
   ...props
-}: Omit<ComponentProps<typeof LoadingLink>, "children"> & {
+}: Omit<ComponentProps<typeof LoadingLink>, "children" | "className"> & {
   href: string;
   label: string;
   count: number;
@@ -43,7 +42,7 @@ export function FilterPill({
       {...props}
       href={href}
       aria-current={active ? "page" : undefined}
-      className={`${pill} ${look} ${className}`}
+      className={`${pill} ${look}`}
     >
       {label}
       <Count value={count} active={active} />

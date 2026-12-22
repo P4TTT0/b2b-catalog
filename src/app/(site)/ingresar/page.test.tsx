@@ -57,9 +57,18 @@ test("a guest stays on the page", async () => {
 test.each<Viewer>([
   { kind: "admin" },
   { kind: "user", client: null },
-  { kind: "user", client: { status: "pending", businessName: "x" } },
-  { kind: "user", client: { status: "approved", businessName: "x" } },
-  { kind: "user", client: { status: "blocked", businessName: "x" } },
+  {
+    kind: "user",
+    client: { status: "pending", businessName: "x", minimumRequired: false },
+  },
+  {
+    kind: "user",
+    client: { status: "approved", businessName: "x", minimumRequired: false },
+  },
+  {
+    kind: "user",
+    client: { status: "blocked", businessName: "x", minimumRequired: false },
+  },
 ])(
   "a signed-in user is sent to the page they came from (%o)",
   async (viewer) => {

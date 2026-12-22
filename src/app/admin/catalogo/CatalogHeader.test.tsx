@@ -148,3 +148,12 @@ test("a click on the other tab shows its loading shape and marks it active befor
   await act(async () => arrive());
   screen.getByText("Lista de productos");
 });
+
+test("on a phone the tabs drop their icon, so the names fit", () => {
+  const { container } = renderHeader();
+
+  for (const icon of container.querySelectorAll("nav a > [aria-hidden]")) {
+    expect(icon.classList).toContain("hidden");
+    expect(icon.classList).toContain("sm:flex");
+  }
+});

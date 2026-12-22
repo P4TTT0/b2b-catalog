@@ -103,7 +103,7 @@ describe("toProduct", () => {
   });
 
   it("maps the price and the sale price", () => {
-    const product_prices = { price: 1000, sale_price: 804 };
+    const product_prices = { price: 1000, active_sale_price: 804 };
     expect(product({ product_prices })).toMatchObject({
       price: 1000,
       salePrice: 804,

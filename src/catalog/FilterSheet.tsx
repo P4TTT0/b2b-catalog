@@ -9,9 +9,11 @@ import type { CategoryNode } from "./categories";
 import { FilterGroups } from "./FilterGroups";
 import {
   activeFilterCount,
+  applyChanges,
   hasFilters,
   NO_FILTERS,
   sortOptions,
+  type ListingChanges,
   type ListingQuery,
 } from "./listingQuery";
 import { useListingNavigation } from "./ListingNavigation";
@@ -72,8 +74,8 @@ export function FilterSheet({
     setIsOpen(false);
     trigger.current?.focus();
   };
-  const change = (changes: Partial<ListingQuery>) =>
-    setDraft((draft) => ({ ...draft, ...changes }));
+  const change = (changes: ListingChanges) =>
+    setDraft((draft) => applyChanges(draft, changes));
   const apply = () => {
     go({ ...draft, page: 1 });
     close();

@@ -24,6 +24,14 @@ export function pageSummary(
   return `${formatWholeNumber(first)}–${formatWholeNumber(first + shown - 1)} de ${formatWholeNumber(total)}`;
 }
 
+// The look of a page number: a 44 px square, navy when it is the current one.
+export const pageButtonClass = (current: boolean) =>
+  `flex size-11 items-center justify-center rounded-md border-2 font-bold transition-colors focus-ring ${
+    current
+      ? "bg-navy text-white"
+      : "bg-white text-navy hover:border-blue hover:text-blue"
+  }`;
+
 // Page links with the first, the last and the current page.
 export function Pagination({
   page,
@@ -63,11 +71,7 @@ export function Pagination({
                 page={link}
                 aria-current={link === page ? "page" : undefined}
                 aria-label={`Página ${link}`}
-                className={`flex size-11 items-center justify-center rounded-md border-2 font-bold transition-colors focus-ring ${
-                  link === page
-                    ? "bg-navy text-white"
-                    : "bg-white text-navy hover:border-blue hover:text-blue"
-                }`}
+                className={pageButtonClass(link === page)}
               >
                 {link}
               </PageLink>

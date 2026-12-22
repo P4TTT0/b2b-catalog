@@ -13,6 +13,7 @@ const valid: ProductFields = {
   step: "10",
   salePrice: "",
   newUntil: "",
+  saleUntil: "",
   categoryId: "",
 };
 
@@ -31,6 +32,7 @@ describe("validateProduct", () => {
         step: 10,
         salePrice: null,
         newUntil: "2026-12-18",
+        saleUntil: null,
         categoryId: null,
       },
     });
@@ -133,6 +135,21 @@ describe("validateProduct", () => {
       ).toMatchObject({ ok: false, errors: { newUntil: expect.any(String) } });
     },
   );
+
+  it("accepts the end of an offer and rejects an invalid one", () => {
+    expect(
+      validateProduct(
+        { ...valid, salePrice: "999", saleUntil: "2026-12-18" },
+        { listPrice: 1000 },
+      ),
+    ).toMatchObject({ ok: true, product: { saleUntil: "2026-12-18" } });
+    expect(
+      validateProduct(
+        { ...valid, saleUntil: "2026-02-30" },
+        { listPrice: 1000 },
+      ),
+    ).toMatchObject({ ok: false, errors: { saleUntil: expect.any(String) } });
+  });
 });
 
 describe("minQuantityError", () => {

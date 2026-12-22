@@ -42,7 +42,7 @@ export function Subcategories({
                   label={`Mover la subcategoría ${sub.name}`}
                   {...drag.gripProps(sub.id)}
                 />
-                <div className="min-w-48 flex-1">
+                <div className="min-w-0 flex-1">
                   <InlineNameField
                     label={`Nombre de la subcategoría ${sub.name}`}
                     value={sub.name}

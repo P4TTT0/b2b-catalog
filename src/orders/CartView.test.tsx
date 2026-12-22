@@ -18,7 +18,7 @@ const actions = vi.hoisted(() => ({
   sendOrder: vi.fn(),
 }));
 vi.mock("./actions", () => actions);
-const router = vi.hoisted(() => ({ push: vi.fn() }));
+const router = vi.hoisted(() => ({ push: vi.fn(), refresh: vi.fn() }));
 vi.mock("next/navigation", () => ({ useRouter: () => router }));
 
 const line = (overrides: Partial<CartLine> = {}): CartLine => ({
@@ -115,6 +115,17 @@ test("the minimum is the one the admin set", () => {
 
   render(<CartView minOrderNet={10_000} lines={[line()]} />);
   expect(text(screen.getByText(/Te faltan/))).toContain("$ 3.400,00");
+});
+
+test("a client without a minimum can send at once and sees no minimum", () => {
+  render(<CartView minOrderNet={0} lines={[line()]} />);
+
+  expect(screen.queryByText(/pedido mínimo/)).toBeNull();
+  expect(screen.queryByRole("progressbar")).toBeNull();
+  expect(
+    (screen.getByRole("button", { name: /Enviar pedido/ }) as HTMLButtonElement)
+      .disabled,
+  ).toBe(false);
 });
 
 test("Vaciar empties the order once confirmed", async () => {
@@ -252,6 +263,40 @@ test("Enviar pedido sends the order and goes to it, or says why it could not", a
   actions.sendOrder.mockResolvedValue({ ok: false, message: "Sin suerte." });
   fireEvent.click(screen.getByRole("button", { name: /Enviar pedido/ }));
   await screen.findByText("Sin suerte.");
+});
+
+test("Aclaraciones is optional, stops at 500 characters and travels with the order", async () => {
+  render(<CartView minOrderNet={0} lines={[line({ quantity: 300 })]} />);
+  const field = screen.getByLabelText(/Aclaraciones/);
+  expect(field.getAttribute("maxlength")).toBe("500");
+
+  fireEvent.click(screen.getByRole("button", { name: /Enviar pedido/ }));
+  await waitFor(() => expect(actions.sendOrder).toHaveBeenCalledWith(""));
+
+  fireEvent.change(field, { target: { value: "Si no hay azul, mandar rojo" } });
+  fireEvent.click(screen.getByRole("button", { name: /Enviar pedido/ }));
+  await waitFor(() =>
+    expect(actions.sendOrder).toHaveBeenLastCalledWith(
+      "Si no hay azul, mandar rojo",
+    ),
+  );
+});
+
+test("Aclaraciones sits in the summary, always in sight", () => {
+  render(<CartView minOrderNet={0} lines={[line({ quantity: 300 })]} />);
+  expect(
+    within(screen.getByRole("complementary")).getByLabelText(/Aclaraciones/),
+  ).toBeTruthy();
+});
+
+test("a refused order reloads the page, so a minimum the admin just required shows", async () => {
+  actions.sendOrder.mockResolvedValue({ ok: false, message: "No llega." });
+  render(<CartView minOrderNet={0} lines={[line({ quantity: 300 })]} />);
+
+  fireEvent.click(screen.getByRole("button", { name: /Enviar pedido/ }));
+
+  await screen.findByText("No llega.");
+  expect(router.refresh).toHaveBeenCalled();
 });
 
 test("rapid taps show every step at once, keep the controls enabled and save each quantity in order", async () => {

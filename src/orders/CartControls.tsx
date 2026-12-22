@@ -110,8 +110,16 @@ const confirmClasses =
   "min-h-11 rounded-md border-2 px-3 text-small font-bold transition-[background-color,filter] focus-ring";
 
 // On success the client goes to the sent order. The navigation runs inside the transition, so pending stays on until
-// the page changes and a second click cannot send the order twice.
-export function SendOrderButton({ disabled }: { disabled: boolean }) {
+// the page changes and a second click cannot send the order twice. A refusal reloads the page: the cart may be stale
+// (the admin can have required the minimum after it loaded), and the refusal's reason must show. The note is the
+// client's "Aclaraciones", sent with the order.
+export function SendOrderButton({
+  disabled,
+  note,
+}: {
+  disabled: boolean;
+  note: string;
+}) {
   const { pending, error, run } = useCartAction();
   const router = useRouter();
   return (
@@ -119,7 +127,13 @@ export function SendOrderButton({ disabled }: { disabled: boolean }) {
       <Button
         variant="primary"
         disabled={disabled || pending}
-        onClick={() => run(sendOrder, ({ href }) => router.push(href!))}
+        onClick={() =>
+          run(
+            () => sendOrder(note),
+            ({ href }) => router.push(href!),
+            () => router.refresh(),
+          )
+        }
         className="w-full gap-2"
       >
         <Send aria-hidden="true" className="size-5" />

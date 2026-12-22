@@ -48,10 +48,9 @@ async function Order() {
       <Notice text="Vas a poder armar tu pedido cuando tu cuenta esté aprobada." />
     );
   }
-  const [lines, { minOrderNet }] = await Promise.all([
-    getCart(),
-    getSiteSettings(),
-  ]);
+  const [lines, settings] = await Promise.all([getCart(), getSiteSettings()]);
+  // 0 when the admin does not require the minimum from this client.
+  const minOrderNet = viewer.client.minimumRequired ? settings.minOrderNet : 0;
   return <CartView lines={lines} minOrderNet={minOrderNet} />;
 }
 

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  argentinaDaysFromToday,
+  addDays,
   argentinaStartOfToday,
   argentinaToday,
 } from "./argentinaToday";
@@ -29,16 +29,12 @@ describe("argentinaStartOfToday", () => {
   });
 });
 
-describe("argentinaDaysFromToday", () => {
-  it("counts from the Argentine day, not the UTC one", () => {
-    expect(argentinaDaysFromToday(30, new Date("2026-11-10T01:00:00Z"))).toBe(
-      "2026-12-09",
-    );
+describe("addDays", () => {
+  it("adds days to a calendar day", () => {
+    expect(addDays("2026-11-09", 30)).toBe("2026-12-09");
   });
 
   it("crosses the end of the year", () => {
-    expect(argentinaDaysFromToday(30, new Date("2026-12-15T12:00:00Z"))).toBe(
-      "2027-01-14",
-    );
+    expect(addDays("2026-12-15", 30)).toBe("2027-01-14");
   });
 });

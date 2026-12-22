@@ -10,7 +10,6 @@ import { getSiteSettings } from "@/settings/siteSettings";
 
 import { getCart } from "./cart";
 import { getOrder, noteFileName, type Order, type SendOutcome } from "./order";
-import { cartTotals, missingForMinimum } from "./totals";
 
 export type CartActionResult = { ok: boolean; message?: string };
 
@@ -106,6 +105,8 @@ export async function clearCart() {
 const BELOW_MINIMUM = "Tu pedido todavía no llega al mínimo.";
 const HAS_SOLD_OUT = "Quitá los productos agotados para enviar tu pedido.";
 const EMPTY = "Tu pedido está vacío.";
+const NOTE_TOO_LONG =
+  "Las aclaraciones son muy largas. Acortalas para enviar tu pedido.";
 const SEND_FAILED =
   "No pudimos enviar tu pedido. Probá de nuevo en unos minutos.";
 
@@ -114,6 +115,8 @@ function sendFailure(error: unknown): CartActionResult {
   const { code, status } = error as { code?: string; status?: number };
   if (code === "23514") return { ok: false, message: HAS_SOLD_OUT };
   if (code === "P0002") return { ok: false, message: EMPTY };
+  if (code === "V3202") return { ok: false, message: BELOW_MINIMUM };
+  if (code === "V3203") return { ok: false, message: NOTE_TOO_LONG };
   console.error("Could not send the order", { code, status });
   return { ok: false, message: SEND_FAILED };
 }
@@ -199,12 +202,12 @@ async function emailOrder(
   return copied.status === "fulfilled" ? "ok" : "sin-copia";
 }
 
-// The minimum is checked here, against the cart the client sees: send_order trusts its caller on it. A client calling
-// send_order directly skips the minimum, but also the email, so the distributor never gets that order.
-// href is the sent order's page, where the client goes next.
-export async function sendOrder(): Promise<
-  CartActionResult & { href?: string }
-> {
+// send_order enforces the minimum order, for the clients the admin requires it from; its refusal reads as BELOW_MINIMUM.
+// The note is the client's optional "Aclaraciones": send_order trims it, drops a blank one and refuses one over 500
+// characters, so the check here is only a guard on the type. href is the sent order's page, where the client goes next.
+export async function sendOrder(
+  note?: string,
+): Promise<CartActionResult & { href?: string }> {
   if (!(await approvedClient())) return { ok: false, message: NOT_ALLOWED };
   // Checked before saving: a missing variable after send_order would leave an order nobody receives.
   const siteUrl = process.env.SITE_URL;
@@ -226,12 +229,12 @@ export async function sendOrder(): Promise<
     if (lines.some((line) => line.soldOut)) {
       return { ok: false, message: HAS_SOLD_OUT };
     }
-    // The same minimum the cart page shows, so the client never sees "reached" and gets refused.
-    if (missingForMinimum(cartTotals(lines).net, settings.minOrderNet) > 0) {
-      return { ok: false, message: BELOW_MINIMUM };
-    }
     const supabase = await createSessionClient();
-    const { data, error } = await supabase.rpc("send_order");
+    // Without a note the call has no arguments, so a deploy that goes out before the migration still sends the order.
+    const text = typeof note === "string" ? note.trim() : "";
+    const { data, error } = text
+      ? await supabase.rpc("send_order", { p_note: text })
+      : await supabase.rpc("send_order");
     if (error) throw error;
     orderId = data as string;
   } catch (error) {

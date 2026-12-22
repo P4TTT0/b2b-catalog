@@ -1,6 +1,6 @@
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(11);
+select plan(19);
 
 -- Seed users: a0...01 is the admin, c0...04 an approved client.
 insert into public.categories (slug, name) values ('sp-test', 'Save product test');
@@ -61,6 +61,57 @@ select is(
    where p.code = 'SP-1'),
   '(Shown,Text,t,80.00,t)',
   'after the failures the fields, the sold-out state and the sale price are as they were'
+);
+
+-- The end of the offer: written only when asked, like the sale price. The code deployed before it never sends it.
+select is(
+  public.save_product('SP-1', 'Shown', 'Text', 20, 10, null, null, null, false, null, true, '2099-01-31'),
+  true,
+  'the admin saves the end of the offer'
+);
+select is(
+  (select row(pp.sale_price, pp.sale_until)::text from public.product_prices pp join public.products p on p.id = pp.product_id where p.code = 'SP-1'),
+  '(80.00,2099-01-31)',
+  'the end was written and the sale price kept'
+);
+select is(
+  public.save_product('SP-1', 'Shown', 'Text', 20, 10, null, null, null, true, 70),
+  true,
+  'a call with only the old arguments still works'
+);
+select is(
+  (select row(pp.sale_price, pp.sale_until)::text from public.product_prices pp join public.products p on p.id = pp.product_id where p.code = 'SP-1'),
+  '(70.00,2099-01-31)',
+  'it changed the sale price and left the end alone'
+);
+select public.save_product('SP-1', 'Shown', 'Text', 20, 10, null, null, null, true, null);
+select is(
+  (select pp.sale_until from public.product_prices pp join public.products p on p.id = pp.product_id where p.code = 'SP-1'),
+  null,
+  'clearing the sale price clears the end too'
+);
+
+-- A new price on an offer that already ended starts a new offer; a future end is kept.
+select public.save_product('SP-1', 'Shown', 'Text', 20, 10, null, null, null, true, 60);
+select public.save_product('SP-1', 'Shown', 'Text', 20, 10, null, null, null, false, null, true, '2000-01-01');
+select public.save_product('SP-1', 'Shown', 'Text', 20, 10, null, null, null, true, 55);
+select is(
+  (select row(pp.sale_price, pp.sale_until)::text from public.product_prices pp join public.products p on p.id = pp.product_id where p.code = 'SP-1'),
+  '(55.00,)',
+  'a new price without a new end clears an end that is already past'
+);
+select public.save_product('SP-1', 'Shown', 'Text', 20, 10, null, null, null, true, 50, true, '2099-02-01');
+select public.save_product('SP-1', 'Shown', 'Text', 20, 10, null, null, null, true, 45);
+select is(
+  (select row(pp.sale_price, pp.sale_until)::text from public.product_prices pp join public.products p on p.id = pp.product_id where p.code = 'SP-1'),
+  '(45.00,2099-02-01)',
+  'a new price keeps a future end'
+);
+select public.save_product('SP-1', 'Shown', 'Text', 20, 10, null, null, null, true, 40, true, '2000-01-01');
+select is(
+  (select pp.sale_until from public.product_prices pp join public.products p on p.id = pp.product_id where p.code = 'SP-1'),
+  '2000-01-01'::date,
+  'a past end sent together with the price is what the admin typed, so it is kept'
 );
 
 -- The Ventas 32 columns stay unwritable: the function writes only the admin's columns, and the grants still apply.

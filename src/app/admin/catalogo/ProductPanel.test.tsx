@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { beforeAll, beforeEach, expect, test, vi } from "vitest";
 
 import { ActionHintProvider } from "@/ui/ActionHint";
@@ -35,6 +35,7 @@ const product: AdminProductDetail = {
   categoryId: null,
   price: 21900,
   salePrice: null,
+  saleUntil: null,
   images: [],
   variants: [],
 };
@@ -75,7 +76,7 @@ function renderPanel(
               ? { previousHref: previous, nextHref: next }
               : undefined
           }
-          defaultNewUntil="2026-12-18"
+          today="2026-11-18"
         />
       </>
     </ActionHintProvider>,
@@ -259,7 +260,7 @@ test("when Guardar y seguir fails the notice names the product and its edits are
           categories={categories}
           closeHref="/admin/catalogo"
           neighbours={{ nextHref: "/admin/catalogo?producto=70002" }}
-          defaultNewUntil="2026-12-18"
+          today="2026-11-18"
         />
       </>
     </ActionHintProvider>
@@ -343,18 +344,95 @@ test("a product without a price row cannot have a sale price", () => {
   expect(field("Precio de oferta").disabled).toBe(true);
 });
 
+// The shortcut buttons that sit below a date field, in the group that holds both.
+const shortcuts = (label: string) =>
+  within(field(label).closest("div.flex-col")?.parentElement as HTMLElement);
+
 test("the novelty date is editable, fills with 30 days and clears", () => {
   renderPanel();
   const date = field("Novedad hasta");
+  const beside = shortcuts("Novedad hasta");
 
   fireEvent.change(date, { target: { value: "2026-12-01" } });
   expect(date.value).toBe("2026-12-01");
 
-  fireEvent.click(screen.getByRole("button", { name: "30 días" }));
+  fireEvent.click(beside.getByRole("button", { name: "30 días" }));
   expect(date.value).toBe("2026-12-18");
 
-  fireEvent.click(screen.getByRole("button", { name: "Quitar" }));
+  fireEvent.click(beside.getByRole("button", { name: "Quitar" }));
   expect(date.value).toBe("");
+});
+
+test("the offer end waits for a sale price, fills with 7 or 30 days and clears", () => {
+  renderPanel();
+  const date = field("Oferta hasta");
+  const beside = shortcuts("Oferta hasta");
+  expect(date.disabled).toBe(true);
+  expect(beside.getByRole("button", { name: "7 días" })).toHaveProperty(
+    "disabled",
+    true,
+  );
+
+  fireEvent.change(field("Precio de oferta"), { target: { value: "17520" } });
+  fireEvent.click(beside.getByRole("button", { name: "7 días" }));
+  expect(date.value).toBe("2026-11-25");
+  fireEvent.click(beside.getByRole("button", { name: "30 días" }));
+  expect(date.value).toBe("2026-12-18");
+  fireEvent.click(beside.getByRole("button", { name: "Quitar" }));
+  expect(date.value).toBe("");
+});
+
+test("clearing and retyping the sale price keeps the offer end", () => {
+  renderPanel({ salePrice: 17520, saleUntil: "2026-12-01" });
+  expect(field("Oferta hasta").value).toBe("2026-12-01");
+
+  fireEvent.change(field("Precio de oferta"), { target: { value: "" } });
+  expect(field("Oferta hasta").disabled).toBe(true);
+  fireEvent.change(field("Precio de oferta"), { target: { value: "17000" } });
+
+  expect(field("Oferta hasta").value).toBe("2026-12-01");
+});
+
+test("an offer that already ended says so and shows no discount", () => {
+  renderPanel({ salePrice: 17520, saleUntil: "2026-11-17" });
+
+  screen.getByText("Venció");
+  expect(screen.queryByText("-20 %")).toBeNull();
+});
+
+test("the ended notice stays out of the date field, so the date can be read", () => {
+  renderPanel({ salePrice: 17520, saleUntil: "2026-11-17" });
+
+  const date = field("Oferta hasta");
+  expect(date.value).toBe("2026-11-17");
+  expect(date.parentElement?.contains(screen.getByText("Venció"))).toBe(false);
+});
+
+test("on a phone the list and sale prices stack, so the sale price input keeps its width", () => {
+  renderPanel({ salePrice: 17520 });
+
+  const grid = field("Precio de oferta").closest(".grid") as HTMLElement;
+  expect(grid.contains(screen.getByText("Precio de lista"))).toBe(true);
+  expect(grid.classList).not.toContain("grid-cols-2");
+  expect(grid.classList).toContain("sm:grid-cols-2");
+});
+
+test("an offer that ends today still counts", () => {
+  renderPanel({ salePrice: 17520, saleUntil: "2026-11-18" });
+
+  expect(screen.queryByText("Venció")).toBeNull();
+  screen.getByText("-20 %");
+});
+
+test("the offer end goes to the server with the form", async () => {
+  vi.mocked(saveProduct).mockResolvedValue({ ok: true, message: "" });
+  renderPanel({ salePrice: 17520 });
+
+  fireEvent.change(field("Oferta hasta"), { target: { value: "2026-12-01" } });
+  await submit("Guardar");
+
+  const data = vi.mocked(saveProduct).mock.calls[0][0];
+  expect(data.get("saleUntil")).toBe("2026-12-01");
 });
 
 test("changing the step leaves the minimum as typed and flags the pair", () => {
@@ -503,7 +581,7 @@ test("the arrows keep working when a save moves the product off the page", () =>
         categories={categories}
         closeHref="/admin/catalogo"
         neighbours={neighbours}
-        defaultNewUntil="2026-12-18"
+        today="2026-11-18"
       />
     </ActionHintProvider>
   );
@@ -585,7 +663,7 @@ test("a save that fails after its product was opened again hands the edits to th
         categories={categories}
         closeHref="/admin/catalogo"
         neighbours={{ nextHref: "/admin/catalogo?producto=80002" }}
-        defaultNewUntil="2026-12-18"
+        today="2026-11-18"
       />
     </ActionHintProvider>
   );
@@ -615,7 +693,7 @@ test("a change from the server that lands while a save is running reaches the fo
         product={{ ...product, ...over }}
         categories={categories}
         closeHref="/admin/catalogo"
-        defaultNewUntil="2026-12-18"
+        today="2026-11-18"
       />
     </ActionHintProvider>
   );

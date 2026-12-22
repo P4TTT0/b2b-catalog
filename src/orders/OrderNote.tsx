@@ -190,7 +190,7 @@ function Row({
 function OrderNote({ order, contact }: { order: Order; contact: Contact }) {
   const { client, lines } = order;
   const texts = lines.map(description);
-  const filler = fillerRowCount(texts);
+  const filler = fillerRowCount(texts, order.note);
   const units = lines.reduce((sum, line) => sum + line.quantity, 0);
   const sentDate = formatSentDate(order.sentAt);
 
@@ -201,6 +201,8 @@ function OrderNote({ order, contact }: { order: Order; contact: Contact }) {
     ],
     ["Domicilio", `${client.address}, ${client.city} (${client.postalCode})`],
     ["Contacto", `${client.contactName} · ${client.phone}`],
+    // Its rows are reserved in fillerRowCount.
+    ...(order.note ? [["Aclaraciones", order.note]] : []),
   ];
 
   return (

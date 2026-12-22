@@ -12,7 +12,12 @@ export type AdminClient = {
   createdAt: string;
 };
 
-export type ListedClient = { id: string; storeName: string; city: string };
+export type ListedClient = {
+  id: string;
+  storeName: string;
+  city: string;
+  minimumRequired: boolean;
+};
 export type ListStatus = "approved" | "blocked";
 
 type ClientRow = {
@@ -22,9 +27,11 @@ type ClientRow = {
   tax_id: string;
   created_at: string;
   status: "pending" | ListStatus;
+  minimum_required: boolean;
 };
 
-const columns = "id, store_name, city, tax_id, created_at, status";
+const columns =
+  "id, store_name, city, tax_id, created_at, status, minimum_required";
 
 // Server only. These read with the admin's session, so RLS decides what comes back (admins read every client).
 // A failure throws: an empty list would read as "nobody is waiting", which is wrong.
@@ -73,6 +80,7 @@ export type ClientDetail = {
   createdAt: string;
   approvedAt: string | null;
   updatedAt: string;
+  minimumRequired: boolean;
 };
 
 type ClientDetailRow = {
@@ -89,6 +97,7 @@ type ClientDetailRow = {
   created_at: string;
   approved_at: string | null;
   updated_at: string;
+  minimum_required: boolean;
 };
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -106,7 +115,7 @@ export async function getClientDetail(
   const { data: row, error } = await supabase
     .from("clients")
     .select(
-      "id, status, business_name, store_name, tax_id, contact_name, phone, address, city, postal_code, created_at, approved_at, updated_at",
+      "id, status, business_name, store_name, tax_id, contact_name, phone, address, city, postal_code, created_at, approved_at, updated_at, minimum_required",
     )
     .eq("id", id)
     .maybeSingle<ClientDetailRow>();
@@ -134,6 +143,7 @@ export async function getClientDetail(
     createdAt: row.created_at,
     approvedAt: row.approved_at,
     updatedAt: row.updated_at,
+    minimumRequired: row.minimum_required,
   };
 }
 
@@ -161,6 +171,7 @@ export async function getClientsPanel(listStatus: ListStatus) {
         id: row.id,
         storeName: row.store_name,
         city: row.city,
+        minimumRequired: row.minimum_required,
       }))
       .sort((a, b) => a.storeName.localeCompare(b.storeName, "es")),
   };

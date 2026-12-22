@@ -10,12 +10,14 @@ const mocks = vi.hoisted(() => ({
   approveClient: vi.fn(),
   blockClient: vi.fn(),
   unblockClient: vi.fn(),
+  setMinimumRequired: vi.fn(),
 }));
 vi.mock("./adminClients", () => ({ getClientDetail: mocks.getClientDetail }));
 vi.mock("./actions", () => ({
   approveClient: mocks.approveClient,
   blockClient: mocks.blockClient,
   unblockClient: mocks.unblockClient,
+  setMinimumRequired: mocks.setMinimumRequired,
 }));
 vi.mock("next/navigation", () => ({
   notFound: () => {
@@ -41,6 +43,7 @@ const detail = (overrides: Partial<ClientDetail> = {}): ClientDetail => ({
   createdAt: "2026-11-03T13:05:00Z",
   approvedAt: "2026-11-04T12:10:00Z",
   updatedAt: "2026-11-04T12:10:00Z",
+  minimumRequired: false,
   ...overrides,
 });
 
@@ -145,4 +148,18 @@ test("a client that does not exist answers 404", async () => {
   mocks.getClientDetail.mockResolvedValue(null);
 
   await expect(renderDetail("nope")).rejects.toThrow("NEXT_NOT_FOUND");
+});
+
+test("the minimum order switch shows whether this client must reach it", async () => {
+  mocks.getClientDetail.mockResolvedValue(detail({ minimumRequired: true }));
+
+  await renderDetail();
+
+  expect(
+    screen
+      .getByRole("switch", {
+        name: "Monto mínimo requerido para Papelería Don Bosco",
+      })
+      .getAttribute("aria-checked"),
+  ).toBe("true");
 });

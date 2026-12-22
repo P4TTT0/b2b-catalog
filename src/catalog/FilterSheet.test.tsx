@@ -64,9 +64,15 @@ beforeEach(() => {
 });
 
 function sheet(
-  props: { canSeePrices?: boolean; offers?: boolean; sort?: ListingSort } = {},
+  props: {
+    canSeePrices?: boolean;
+    offers?: boolean;
+    sort?: ListingSort;
+    slug?: string;
+  } = {},
 ) {
   const query = {
+    slug: props.slug,
     sort: props.sort ?? "relevantes",
     offers: props.offers ?? false,
     news: false,
@@ -323,6 +329,16 @@ test("clearing empties the draft filters and keeps the order", async () => {
   fireEvent.click(await dialog().findByRole("button", { name: /^Ver 5/ }));
 
   expect(router.push).toHaveBeenCalledWith("/categorias?orden=nombre");
+});
+
+test("clearing removes the category too", async () => {
+  sheet({ slug: "escolar" });
+  open();
+
+  fireEvent.click(dialog().getByRole("button", { name: "Limpiar" }));
+  fireEvent.click(await dialog().findByRole("button", { name: /^Ver 5/ }));
+
+  expect(router.push).toHaveBeenCalledWith("/categorias");
 });
 
 test("only those who see prices can pick a price order", () => {

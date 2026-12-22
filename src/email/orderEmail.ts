@@ -44,6 +44,11 @@ function orderMessage(
     ["Dirección", `${client.address}, ${client.city} (${client.postalCode})`],
   ];
 
+  const noteHtml = order.note
+    ? `<p style="margin: 0 0 24px; font-size: 15px"><strong style="color: #0a2463">Aclaraciones</strong><br /><span style="white-space: pre-wrap">${escapeHtml(order.note).replace(/\r?\n/g, "<br />")}</span></p>`
+    : "";
+  const noteText = order.note ? `\nAclaraciones:\n${order.note}\n` : "";
+
   const lineRows = lines
     .map(
       (line) => `<tr>
@@ -63,7 +68,7 @@ function orderMessage(
             <table role="presentation" cellpadding="0" cellspacing="0" style="margin: 0 0 24px; font-size: 15px">
 ${clientRows.map(([label, value]) => `              <tr><td style="padding: 2px 16px 2px 0; color: #4a5578">${label}</td><td style="padding: 2px 0">${escapeHtml(value)}</td></tr>`).join("\n")}
             </table>
-            <table cellpadding="0" cellspacing="0" width="100%" style="border-collapse: collapse; font-size: 14px">
+            ${noteHtml}<table cellpadding="0" cellspacing="0" width="100%" style="border-collapse: collapse; font-size: 14px">
               <tr style="color: #4a5578; text-align: left">
                 <th style="${CELL}">Código</th>
                 <th style="${CELL}">Producto</th>
@@ -85,7 +90,7 @@ ${lineRows}
 ${intro}
 
 ${clientRows.map(([label, value]) => `${label}: ${value}`).join("\n")}
-
+${noteText}
 ${lines
   .map(
     (line) =>

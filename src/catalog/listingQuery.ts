@@ -22,12 +22,28 @@ export type ListingFilters = Pick<
   "slug" | "q" | "offers" | "news"
 >;
 
+// A change to a listing. null removes the category or the search: undefined would not do, because a server component
+// passes changes to a client one and an undefined value is lost on the way, so the old value would stay.
+export type ListingChanges = Partial<Omit<ListingQuery, "slug" | "q">> & {
+  slug?: string | null;
+  q?: string | null;
+};
+
+// A key left out keeps its value; null (or undefined, within the client) removes it.
+export function applyChanges(
+  query: ListingQuery,
+  changes: ListingChanges,
+): ListingQuery {
+  const next = { ...query, ...changes };
+  return { ...next, slug: next.slug ?? undefined, q: next.q ?? undefined };
+}
+
 // Clearing the filters keeps the search: the filters narrow what was searched.
-export const NO_FILTERS: Omit<ListingFilters, "q"> = {
-  slug: undefined,
+export const NO_FILTERS = {
+  slug: null,
   offers: false,
   news: false,
-};
+} satisfies ListingChanges;
 
 export const activeFilterCount = ({ slug, offers, news }: ListingFilters) =>
   (slug ? 1 : 0) + Number(offers) + Number(news);

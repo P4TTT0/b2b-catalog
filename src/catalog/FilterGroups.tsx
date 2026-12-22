@@ -1,7 +1,7 @@
 import type { CategoryNode } from "./categories";
 import { CategoryOptions } from "./CategoryOptions";
 import { FilterSection } from "./FilterSection";
-import type { ListingFilters } from "./listingQuery";
+import type { ListingChanges, ListingFilters } from "./listingQuery";
 import { useListingNavigation } from "./ListingNavigation";
 import { Switch } from "./Switch";
 
@@ -16,7 +16,7 @@ export function FilterGroups({
 }: {
   categories: CategoryNode[];
   filters: ListingFilters;
-  onSelect?: (changes: Partial<ListingFilters>) => void;
+  onSelect?: (changes: ListingChanges) => void;
   fitCategories?: boolean;
 }) {
   const { go } = useListingNavigation();

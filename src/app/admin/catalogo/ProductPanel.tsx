@@ -17,6 +17,7 @@ import {
   type ReactNode,
 } from "react";
 
+import { addDays } from "@/catalog/argentinaToday";
 import { formatPrice } from "@/catalog/price";
 import { ActionHint } from "@/ui/ActionHint";
 import { Button } from "@/ui/Button";
@@ -50,6 +51,7 @@ type Values = {
   step: string;
   salePrice: string;
   newUntil: string;
+  saleUntil: string;
   soldOut: boolean;
   categoryId: string;
 };
@@ -61,6 +63,7 @@ const initialValues = (product: AdminProductDetail): Values => ({
   step: String(product.step),
   salePrice: product.salePrice ? String(Math.round(product.salePrice)) : "",
   newUntil: product.newUntil ?? "",
+  saleUntil: product.saleUntil ?? "",
   soldOut: product.soldOut,
   categoryId: product.categoryId ?? "",
 });
@@ -73,6 +76,7 @@ const normalize = (values: Values): Values => ({
   minQuantity: values.minQuantity.trim(),
   step: values.step.trim(),
   newUntil: values.newUntil.trim(),
+  saleUntil: values.saleUntil.trim(),
 });
 
 const FIELDS: (keyof Values)[] = [
@@ -82,6 +86,7 @@ const FIELDS: (keyof Values)[] = [
   "step",
   "salePrice",
   "newUntil",
+  "saleUntil",
   "soldOut",
   "categoryId",
 ];
@@ -176,6 +181,72 @@ function Ventas32Field({ label, value }: { label: string; value: string }) {
   );
 }
 
+const shortcutButton = `min-h-13 rounded-md border-2 px-3 font-bold text-navy hover:bg-surface disabled:cursor-not-allowed disabled:opacity-50 ${focus}`;
+
+// A date with shortcuts that count days from today, and "Quitar" to empty it.
+function UntilField({
+  label,
+  value,
+  onChange,
+  error,
+  help,
+  notice,
+  today,
+  days,
+  disabled,
+}: {
+  label: string;
+  value: string;
+  onChange: (value: string) => void;
+  error?: string;
+  help: ReactNode;
+  notice?: ReactNode;
+  today: string;
+  days: number[];
+  disabled?: boolean;
+}) {
+  // The shortcuts go below the date: beside it, they leave the date too narrow to read in the drawer.
+  return (
+    <div className="flex flex-col gap-2">
+      <TextField
+        label={label}
+        type="date"
+        value={value}
+        onChange={(event) => onChange(event.target.value)}
+        error={error}
+        help={
+          <>
+            {help}
+            {notice}
+          </>
+        }
+        disabled={disabled}
+      />
+      <div className="flex flex-wrap gap-2">
+        {days.map((count) => (
+          <button
+            key={count}
+            type="button"
+            disabled={disabled}
+            onClick={() => onChange(addDays(today, count))}
+            className={shortcutButton}
+          >
+            {count} días
+          </button>
+        ))}
+        <button
+          type="button"
+          disabled={disabled || !value}
+          onClick={() => onChange("")}
+          className={shortcutButton}
+        >
+          Quitar
+        </button>
+      </div>
+    </div>
+  );
+}
+
 function ReviewBanner({ product }: { product: AdminProductDetail }) {
   const save = useSave();
   const [, startTransition] = useTransition();
@@ -220,13 +291,13 @@ function ProductForm({
   product,
   categories,
   nextHref,
-  defaultNewUntil,
+  today,
   onDirtyChange,
 }: {
   product: AdminProductDetail;
   categories: CategoryChoice[];
   nextHref?: string;
-  defaultNewUntil: string;
+  today: string;
   onDirtyChange: (dirty: boolean) => void;
 }) {
   const router = useRouter();
@@ -317,6 +388,8 @@ function ProductForm({
         ...normalize(sent),
         // As the server does: a sale price that was not touched is not checked again.
         salePrice: typedPrice !== serverValues.salePrice ? typedPrice : "",
+        // An offer without a price has no end.
+        saleUntil: typedPrice ? sent.saleUntil.trim() : "",
       },
       { listPrice: product.price },
     );
@@ -375,7 +448,11 @@ function ProductForm({
   const hasVariants = product.variants.length > 0;
   // Shown as the admin types, so the form never waits for a save to say the pair does not work.
   const minError = minQuantityError(values.minQuantity, values.step);
-  const percent = discountPercent(values.salePrice, product.price);
+  // The offer has ended: the site no longer shows it, so neither does the percentage.
+  const expired = Boolean(values.saleUntil) && values.saleUntil < today;
+  const percent = expired
+    ? null
+    : discountPercent(values.salePrice, product.price);
   const suggested = categories.find(
     (choice) => choice.id === product.suggestedCategoryId,
   );
@@ -463,7 +540,7 @@ function ProductForm({
           </div>
         </Section>
 
-        <Section title="Venta y precio">
+        <Section title="Venta">
           <div className="grid grid-cols-2 gap-x-4 gap-y-3">
             <TextField
               label="Cantidad mínima"
@@ -495,6 +572,12 @@ function ProductForm({
                 </HelpTip>
               }
             />
+          </div>
+        </Section>
+
+        <Section title="Oferta">
+          {/* One column on a phone: side by side, the sale price input has no room left beside its percent. */}
+          <div className="grid gap-x-4 gap-y-3 sm:grid-cols-2">
             <Ventas32Field
               label="Precio de lista"
               value={
@@ -526,40 +609,45 @@ function ProductForm({
               disabled={!hasPrice}
             />
           </div>
+          <UntilField
+            label="Oferta hasta"
+            value={values.saleUntil}
+            onChange={(saleUntil) => update({ saleUntil })}
+            error={errors.saleUntil}
+            today={today}
+            days={[7, 30]}
+            disabled={!values.salePrice}
+            help={
+              <HelpTip label="Cómo funciona el fin de la oferta">
+                Último día en que vale la oferta. Después, el producto vuelve al
+                precio de lista. Vacío: la oferta no vence.
+              </HelpTip>
+            }
+            notice={
+              expired && (
+                <span className="ml-auto rounded-sm bg-warning-bg px-2.5 py-0.5 font-bold text-warning">
+                  Venció
+                </span>
+              )
+            }
+          />
         </Section>
 
         <Section title="Estado">
-          <div className="flex items-end gap-2">
-            <TextField
-              label="Novedad hasta"
-              type="date"
-              value={values.newUntil}
-              onChange={(event) => update({ newUntil: event.target.value })}
-              error={errors.newUntil}
-              className="flex-1"
-              help={
-                <HelpTip label="Cómo funciona la novedad">
-                  Hasta esa fecha el producto figura como novedad. Vacío: no
-                  figura.
-                </HelpTip>
-              }
-            />
-            <button
-              type="button"
-              onClick={() => update({ newUntil: defaultNewUntil })}
-              className={`min-h-13 rounded-md border-2 px-3 font-bold text-navy hover:bg-surface ${focus}`}
-            >
-              30 días
-            </button>
-            <button
-              type="button"
-              disabled={!values.newUntil}
-              onClick={() => update({ newUntil: "" })}
-              className={`min-h-13 rounded-md border-2 px-3 font-bold text-navy hover:bg-surface disabled:cursor-not-allowed disabled:opacity-50 ${focus}`}
-            >
-              Quitar
-            </button>
-          </div>
+          <UntilField
+            label="Novedad hasta"
+            value={values.newUntil}
+            onChange={(newUntil) => update({ newUntil })}
+            error={errors.newUntil}
+            today={today}
+            days={[30]}
+            help={
+              <HelpTip label="Cómo funciona la novedad">
+                Hasta esa fecha el producto figura como novedad. Vacío: no
+                figura.
+              </HelpTip>
+            }
+          />
           {!hasVariants && (
             <div className="flex min-h-13 items-center justify-between gap-3 rounded-md border-2 bg-white px-4">
               <span className="flex items-center gap-1.5">
@@ -703,7 +791,7 @@ export function ProductPanel({
   categories,
   closeHref,
   neighbours,
-  defaultNewUntil,
+  today,
 }: {
   product: AdminProductDetail;
   // Every category and subcategory, for the picker that files this product under one of them.
@@ -711,7 +799,8 @@ export function ProductPanel({
   closeHref: string;
   // Undefined when the page does not list the product.
   neighbours?: Neighbours;
-  defaultNewUntil: string;
+  // The Argentine calendar day, for the date shortcuts and to tell an expired offer.
+  today: string;
 }) {
   const [dirty, setDirty] = useState(false);
   const { previousHref, nextHref } =
@@ -750,7 +839,7 @@ export function ProductPanel({
         product={product}
         categories={categories}
         nextHref={nextHref}
-        defaultNewUntil={defaultNewUntil}
+        today={today}
         onDirtyChange={setDirty}
       />
     </SideDrawer>

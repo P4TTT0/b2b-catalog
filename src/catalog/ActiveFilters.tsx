@@ -23,17 +23,17 @@ export function ActiveFilters({
     filters.q && {
       label: `“${filters.q}”`,
       name: `Quitar búsqueda ${filters.q}`,
-      changes: { q: undefined },
+      changes: { q: null },
     },
     category && {
       label: category.name,
       name: `Quitar filtro ${category.name}`,
-      changes: { slug: undefined },
+      changes: { slug: null },
     },
     subcategory && {
       label: subcategory.name,
       name: `Quitar filtro ${subcategory.name}`,
-      changes: { slug: category?.slug },
+      changes: { slug: category?.slug ?? null },
     },
     filters.offers && {
       label: "Ofertas",

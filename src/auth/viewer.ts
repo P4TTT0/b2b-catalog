@@ -11,7 +11,12 @@ export type Viewer =
   | { kind: "admin" }
   | {
       kind: "user";
-      client: { status: ClientStatus; businessName: string } | null;
+      client: {
+        status: ClientStatus;
+        businessName: string;
+        // The admin requires the site's minimum order from this client.
+        minimumRequired: boolean;
+      } | null;
     };
 
 // Memoized per request: the header, the strip and the catalog share one lookup.
@@ -35,9 +40,13 @@ export const getViewer = cache(async (): Promise<Viewer> => {
 
     const { data, error } = await supabase
       .from("clients")
-      .select("status, business_name")
+      .select("status, business_name, minimum_required")
       .eq("id", auth.user.id)
-      .maybeSingle<{ status: ClientStatus; business_name: string }>();
+      .maybeSingle<{
+        status: ClientStatus;
+        business_name: string;
+        minimum_required: boolean;
+      }>();
     if (error) throw error;
     if (!data) {
       // Only asked when there is no client row: a client is never an admin, so they cost no extra query.
@@ -50,6 +59,7 @@ export const getViewer = cache(async (): Promise<Viewer> => {
       client: data && {
         status: data.status,
         businessName: data.business_name,
+        minimumRequired: data.minimum_required,
       },
     };
   } catch (error) {
