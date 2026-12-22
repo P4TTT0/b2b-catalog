@@ -31,18 +31,23 @@ type OrderSummaryRow = {
 };
 
 // Server only. One query for both lists: RLS returns a client their own orders and the admin every order, so the
-// caller decides which list it is by who is signed in, never by a parameter. Newest first.
+// caller decides which list it is by who is signed in, never by a parameter. Newest first unless `order` says otherwise.
 // `client` narrows to the clients whose trade or legal name contains it (the admin's search).
 export async function getOrderList({
   page,
+  pageSize = ORDERS_PAGE_SIZE,
   client,
+  order,
 }: {
   page: number;
+  pageSize?: number;
   client?: string;
+  // The admin's sort. The total is the net one (`net_total`): IVA is flat, so it sorts the same.
+  order?: { column: "date" | "total"; descending: boolean };
 }): Promise<OrderListPage> {
   await io();
   const supabase = await createSessionClient();
-  const from = (page - 1) * ORDERS_PAGE_SIZE;
+  const from = (page - 1) * pageSize;
   let query = supabase
     .from("orders")
     .select(
@@ -56,11 +61,15 @@ export async function getOrderList({
       { referencedTable: "clients" },
     );
   }
-  const { data, count, error } = await query
-    .order("created_at", { ascending: false })
+  const { data, count, error } = await (
+    order?.column === "total"
+      ? query.order("net_total", { ascending: !order.descending })
+      : query
+  )
+    .order("created_at", { ascending: order ? !order.descending : false })
     // Ties keep a stable order, so an order never shows on two pages.
     .order("id")
-    .range(from, from + ORDERS_PAGE_SIZE - 1)
+    .range(from, from + pageSize - 1)
     .overrideTypes<OrderSummaryRow[], { merge: false }>();
   // A page past the last one: PostgREST answers with an error instead of an empty list.
   if (error?.code === "PGRST103")
@@ -85,6 +94,6 @@ export async function getOrderList({
       ).total,
     })),
     total,
-    pages: Math.ceil(total / ORDERS_PAGE_SIZE),
+    pages: Math.ceil(total / pageSize),
   };
 }

@@ -80,6 +80,35 @@ describe("getOrderList", () => {
     ]);
   });
 
+  it("reads the oldest first and a page of the size it is given", async () => {
+    await getOrderList({
+      page: 2,
+      pageSize: 5,
+      order: { column: "date", descending: false },
+    });
+
+    expect(db.calls).toContainEqual([
+      "order",
+      "created_at",
+      { ascending: true },
+    ]);
+    expect(db.calls).toContainEqual(["range", 5, 9]);
+  });
+
+  it("sorts by the net total first, then by date, then by id", async () => {
+    await getOrderList({
+      page: 1,
+      order: { column: "total", descending: true },
+    });
+
+    const orders = db.calls.filter(([name]) => name === "order");
+    expect(orders).toEqual([
+      ["order", "net_total", { ascending: false }],
+      ["order", "created_at", { ascending: false }],
+      ["order", "id"],
+    ]);
+  });
+
   it("a page past the last one is empty, not an error", async () => {
     db.answer = { data: null, count: 45, error: { code: "PGRST103" } };
 

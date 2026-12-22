@@ -13,10 +13,7 @@ const order = (id: string, overrides: Partial<OrderSummary> = {}) => ({
   ...overrides,
 });
 
-const show = (
-  list: OrderListPage,
-  props: { withClient?: boolean; page?: number } = {},
-) =>
+const show = (list: OrderListPage, props: { page?: number } = {}) =>
   render(
     <OrderList
       id="orders"
@@ -24,7 +21,6 @@ const show = (
       list={list}
       page={props.page ?? 1}
       hrefFor={(page) => `/pedidos?pagina=${page}`}
-      withClient={props.withClient}
       empty="Todavía no hiciste pedidos."
     />,
   );
@@ -42,19 +38,6 @@ test("each order shows when it was sent, its products and its total, and opens i
   expect(first.textContent).toContain("3 productos");
   expect(first.textContent).toContain("36.307,26");
   expect(second.textContent).toContain("1 producto");
-});
-
-test("the client's own list leaves the client out; the admin's shows who sent each order", () => {
-  const list = { orders: [order("a")], total: 1, pages: 1 };
-
-  const { unmount } = show(list);
-  expect(screen.queryByText("Librería San Martín")).toBeNull();
-  unmount();
-
-  show(list, { withClient: true });
-  const link = screen.getByRole("link");
-  within(link).getByText("Librería San Martín");
-  within(link).getByText("San Martín SRL");
 });
 
 test("without orders it says so", () => {

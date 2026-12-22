@@ -1,6 +1,7 @@
 import { IVA_RATE_PERCENT, formatPrice } from "@/catalog/price";
 import { formatCuit } from "@/clients/cuit";
-import { formatSentAt, type Order } from "@/orders/order";
+import type { Order } from "@/orders/order";
+import { formatSentAt } from "@/orders/sentAt";
 import { cartTotals } from "@/orders/totals";
 
 import { emailButton, emailLayout, escapeHtml } from "./layout";

@@ -1,24 +1,21 @@
 import { ChevronRight } from "lucide-react";
 import Link from "next/link";
-import type { ReactNode } from "react";
 
 import { Pagination, pageSummary } from "@/catalog/Pagination";
 import { formatPrice } from "@/catalog/price";
 import { ListPanel } from "@/ui/ListPanel";
 
-import { formatSentAt, plural } from "./order";
+import { plural } from "./order";
+import { formatSentAt } from "./sentAt";
 import { ORDERS_PAGE_SIZE, type OrderListPage } from "./sentOrders";
 
-// The orders panel, the same for the client's own orders and the admin's every order. The admin's adds who sent each
-// one (withClient) and its search (filters). Each order opens its page, where the note is.
+// The client's own orders. Each one opens its page, where the note is. The admin's list is a table of its own.
 export function OrderList({
   id,
   title,
   list,
   page,
   hrefFor,
-  withClient = false,
-  filters,
   empty,
 }: {
   id: string;
@@ -26,8 +23,6 @@ export function OrderList({
   list: OrderListPage;
   page: number;
   hrefFor: (page: number) => string;
-  withClient?: boolean;
-  filters?: ReactNode;
   empty: string;
 }) {
   return (
@@ -35,7 +30,6 @@ export function OrderList({
       id={id}
       title={title}
       count={String(list.total)}
-      filters={filters}
       summary={pageSummary(
         page,
         ORDERS_PAGE_SIZE,
@@ -68,21 +62,7 @@ export function OrderList({
                 className="flex items-center gap-4 px-4 py-4 hover:bg-surface focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-blue sm:px-6"
               >
                 <div className="flex min-w-0 flex-1 flex-col">
-                  {withClient && (
-                    <>
-                      <strong className="truncate text-lg text-navy">
-                        {order.client.storeName}
-                      </strong>
-                      <span className="truncate text-small text-muted">
-                        {order.client.businessName}
-                      </span>
-                    </>
-                  )}
-                  <span
-                    className={
-                      withClient ? "text-ink" : "text-lg font-bold text-navy"
-                    }
-                  >
+                  <span className="text-lg font-bold text-navy">
                     {formatSentAt(order.sentAt)}
                   </span>
                   <span className="text-small text-muted">

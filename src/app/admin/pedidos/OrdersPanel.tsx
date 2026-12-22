@@ -1,29 +1,33 @@
-import { pageFrom } from "@/catalog/listingQuery";
-import { clientSearch } from "@/orders/clientSearch";
-import { OrderList } from "@/orders/OrderList";
+import { cookies } from "next/headers";
+
+import { pageSummary } from "@/catalog/Pagination";
 import { getOrderList } from "@/orders/sentOrders";
+import { ListPanel } from "@/ui/ListPanel";
+import { PAGE_SIZES, pageSizeCookie } from "@/ui/pageSize";
 
+import { TablePager } from "../TablePager";
 import { OrderSearch } from "./OrderSearch";
+import { OrdersTable } from "./OrdersTable";
+import { ORDERS_TABLE_ID, ordersHref, ordersQueryFrom } from "./ordersQuery";
 
-// Every order, through the same list the client sees for their own: RLS gives the admin all of them.
-// ?cliente= narrows to the clients whose trade or legal name contains it; ?pagina= is the page.
+// Every order, through the same query the client's list uses: RLS gives the admin all of them.
+// ?cliente= narrows to the clients whose trade or legal name contains it; ?pagina=, ?por-pagina= and ?orden= are the
+// page, its size and the sorted column.
 export async function OrdersPanel({
   searchParams,
 }: {
   searchParams: PageProps<"/admin/pedidos">["searchParams"];
 }) {
-  const { cliente, pagina } = await searchParams;
-  const client = typeof cliente === "string" ? clientSearch(cliente) : "";
-  const page = pageFrom(pagina);
-  const list = await getOrderList({ page, client });
-
-  const hrefFor = (to: number) => {
-    const params = new URLSearchParams();
-    if (client) params.set("cliente", client);
-    if (to > 1) params.set("pagina", String(to));
-    const query = params.toString();
-    return query ? `/admin/pedidos?${query}` : "/admin/pedidos";
-  };
+  const params = await searchParams;
+  const saved = (await cookies()).get(pageSizeCookie(ORDERS_TABLE_ID))?.value;
+  const query = ordersQueryFrom(params, saved);
+  const list = await getOrderList({
+    page: query.page,
+    pageSize: query.pageSize,
+    client: query.client,
+    order: query.order,
+  });
+  const { client } = query;
 
   return (
     <div className="flex flex-col gap-8">
@@ -34,20 +38,41 @@ export async function OrdersPanel({
           primero.
         </p>
       </header>
-      <OrderList
+      <ListPanel
         id="orders-title"
         title={client ? `Pedidos de “${client}”` : "Todos los pedidos"}
-        list={list}
-        page={page}
-        hrefFor={hrefFor}
-        withClient
-        filters={<OrderSearch value={client} />}
-        empty={
-          client
-            ? `No hay pedidos de clientes con “${client}” en el nombre.`
-            : "Todavía no hay pedidos."
+        count={String(list.total)}
+        filters={<OrderSearch query={query} />}
+        summary={pageSummary(
+          query.page,
+          query.pageSize,
+          list.orders.length,
+          list.total,
+        )}
+        pagination={
+          list.total > PAGE_SIZES[0] && (
+            <TablePager
+              tableId={ORDERS_TABLE_ID}
+              page={query.page}
+              pages={list.pages}
+              pageSize={query.pageSize}
+              hrefFor={(page, pageSize) =>
+                ordersHref({ ...query, page, pageSize })
+              }
+            />
+          )
         }
-      />
+      >
+        <OrdersTable
+          orders={list.orders}
+          query={query}
+          empty={
+            client
+              ? `No hay pedidos de clientes con “${client}” en el nombre.`
+              : "Todavía no hay pedidos."
+          }
+        />
+      </ListPanel>
     </div>
   );
 }
