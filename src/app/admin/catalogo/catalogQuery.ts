@@ -1,6 +1,7 @@
 import { pageFrom } from "@/catalog/listingQuery";
 import { searchFrom } from "@/catalog/search";
-import { pageSizeFrom } from "@/ui/pageSize";
+import { orderFrom, pagingFrom, setTableParams } from "@/ui/tableQuery";
+import type { TableOrder } from "@/ui/tableQuery";
 
 // The value of ?categoria= for the listed products that have no category (the site hides them). A category slug never
 // has an underscore (see categorySlug), so it cannot be one.
@@ -12,10 +13,7 @@ export const CATALOG_TABLE_ID = "catalog";
 // The columns the server can sort by; they are the ids of the table's columns.
 const ORDER_COLUMNS = ["name", "price"] as const;
 
-export type CatalogOrder = {
-  column: (typeof ORDER_COLUMNS)[number];
-  descending: boolean;
-};
+export type CatalogOrder = TableOrder<(typeof ORDER_COLUMNS)[number]>;
 
 // What the admin's product table shows. All of it lives in the URL, so a reload and the back button keep the view.
 export type CatalogQuery = {
@@ -68,10 +66,8 @@ export function catalogQueryFrom(
     q: searchFrom(params.q),
     ...(unlisted ? NOT_NARROWED : narrowing),
     unlisted,
-    page: pageFrom(params.pagina),
-    pageSize: pageSizeFrom(params["por-pagina"], savedPageSize),
-    preferredPageSize: pageSizeFrom(undefined, savedPageSize),
-    order: orderFrom(params.orden),
+    ...pagingFrom(pageFrom(params.pagina), params["por-pagina"], savedPageSize),
+    order: orderFrom(params.orden, ORDER_COLUMNS),
   };
 }
 
@@ -154,26 +150,13 @@ export function pillQuery(query: CatalogQuery, pill: Pill): CatalogQuery {
   return { ...query, ...changes, unlisted: false, page: 1 };
 }
 
-// "?orden=price" sorts ascending and "?orden=-price" descending; any other value is the default order.
-function orderFrom(
-  value: string | string[] | undefined,
-): CatalogOrder | undefined {
-  if (typeof value !== "string") return undefined;
-  const descending = value.startsWith("-");
-  const column = ORDER_COLUMNS.find(
-    (candidate) => candidate === value.slice(descending ? 1 : 0),
-  );
-  return column && { column, descending };
-}
-
 // The product that is open in the side panel, if the URL names one.
 export function productFrom(params: SearchParams): string | undefined {
   const code = params.producto;
   return typeof code === "string" && code.trim() ? code.trim() : undefined;
 }
 
-// Defaults stay out of the URL, so the plain table and its first page are one address. Past the first page the size
-// always goes in: it decides which rows the page holds, and the saved size can change before a reload or a shared link.
+// Defaults stay out of the URL, so the plain table and its first page are one address.
 export function catalogHref(query: CatalogQuery, product?: string) {
   const params = new URLSearchParams();
   if (query.q) params.set("q", query.q);
@@ -184,16 +167,7 @@ export function catalogHref(query: CatalogQuery, product?: string) {
   if (query.review) params.set("revisar", "si");
   if (query.novelty) params.set("novedades", "si");
   if (query.unlisted) params.set("estado", "no-listados");
-  if (query.order) {
-    params.set(
-      "orden",
-      `${query.order.descending ? "-" : ""}${query.order.column}`,
-    );
-  }
-  if (query.page > 1 || query.pageSize !== query.preferredPageSize) {
-    params.set("por-pagina", String(query.pageSize));
-  }
-  if (query.page > 1) params.set("pagina", String(query.page));
+  setTableParams(params, query);
   if (product) params.set("producto", product);
   const text = params.toString();
   return text ? `/admin/catalogo?${text}` : "/admin/catalogo";
