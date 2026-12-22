@@ -147,7 +147,7 @@ export async function getClientDetail(
   };
 }
 
-// Fits the few hundred clients of one distributor: one read, split here.
+// Fits the few hundred clients of one distributor: one read, split here. The listed clients come in no set order: `clientsPage` sorts them.
 export async function getClientsPanel(listStatus: ListStatus) {
   const rows = await readClients();
   const pending = rows.filter((row) => row.status === "pending");
@@ -166,13 +166,11 @@ export async function getClientsPanel(listStatus: ListStatus) {
       approved: rows.filter((row) => row.status === "approved").length,
       blocked: rows.filter((row) => row.status === "blocked").length,
     },
-    listed: listed
-      .map((row): ListedClient => ({
-        id: row.id,
-        storeName: row.store_name,
-        city: row.city,
-        minimumRequired: row.minimum_required,
-      }))
-      .sort((a, b) => a.storeName.localeCompare(b.storeName, "es")),
+    listed: listed.map((row): ListedClient => ({
+      id: row.id,
+      storeName: row.store_name,
+      city: row.city,
+      minimumRequired: row.minimum_required,
+    })),
   };
 }

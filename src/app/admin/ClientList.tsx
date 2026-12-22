@@ -1,25 +1,29 @@
 import Link from "next/link";
 
+import { pageSummary } from "@/catalog/Pagination";
 import { ListPanel } from "@/ui/ListPanel";
+import { PAGE_SIZES } from "@/ui/pageSize";
 
 import type { ListedClient, ListStatus } from "./adminClients";
-import { BlockButton } from "./BlockButton";
-import { MinimumSwitch } from "./MinimumSwitch";
+import { ClientPager, ClientTable } from "./ClientTable";
+import { clientsHref, type ClientsQuery } from "./clientsQuery";
 
-const filters: { status: ListStatus; label: string; href: string }[] = [
-  { status: "approved", label: "Aprobados", href: "/admin" },
-  { status: "blocked", label: "Bloqueados", href: "/admin?estado=bloqueados" },
+const filters: { status: ListStatus; label: string }[] = [
+  { status: "approved", label: "Aprobados" },
+  { status: "blocked", label: "Bloqueados" },
 ];
 
+// `page` is the slice of the list the query asks for, already sorted.
 export function ClientList({
-  clients,
-  status,
+  page,
+  query,
   counts,
 }: {
-  clients: ListedClient[];
-  status: ListStatus;
+  page: { rows: ListedClient[]; total: number; pages: number };
+  query: ClientsQuery;
   counts: Record<ListStatus, number>;
 }) {
+  const status = query.status;
   return (
     <ListPanel
       id="clients-title"
@@ -32,7 +36,7 @@ export function ClientList({
           {filters.map((filter) => (
             <Link
               key={filter.status}
-              href={filter.href}
+              href={clientsHref({ ...query, status: filter.status, page: 1 })}
               scroll={false}
               aria-current={filter.status === status ? "true" : undefined}
               className={`inline-flex min-h-9 items-center gap-2 rounded-full px-4 font-bold whitespace-nowrap focus-ring ${
@@ -55,46 +59,19 @@ export function ClientList({
           ))}
         </nav>
       }
-      bodyClassName="max-h-[60vh] overflow-y-auto"
-    >
-      {clients.length === 0 ? (
-        <p className="p-6 text-center text-muted">
-          {status === "approved"
-            ? "Todavía no hay clientes aprobados."
-            : "No hay clientes bloqueados."}
-        </p>
-      ) : (
-        <ul>
-          {clients.map((client) => (
-            <li
-              key={client.id}
-              className="flex flex-wrap items-center gap-4 border-b border-divider px-4 py-4 last:border-b-0 hover:bg-surface sm:px-6"
-            >
-              <div className="flex min-w-48 flex-1 flex-col">
-                <strong className="text-lg text-navy">
-                  {client.storeName}
-                </strong>
-                <span className="text-muted">{client.city}</span>
-              </div>
-              <MinimumSwitch
-                clientId={client.id}
-                clientName={client.storeName}
-                required={client.minimumRequired}
-              />
-              <Link
-                href={`/admin/clientes/${client.id}`}
-                className="flex min-h-11 items-center font-bold text-blue hover:text-navy focus-ring"
-              >
-                Ver datos
-              </Link>
-              <BlockButton
-                clientId={client.id}
-                blocked={status === "blocked"}
-              />
-            </li>
-          ))}
-        </ul>
+      summary={pageSummary(
+        query.page,
+        query.pageSize,
+        page.rows.length,
+        page.total,
       )}
+      pagination={
+        page.total > PAGE_SIZES[0] && (
+          <ClientPager query={query} pages={page.pages} />
+        )
+      }
+    >
+      <ClientTable clients={page.rows} query={query} />
     </ListPanel>
   );
 }
