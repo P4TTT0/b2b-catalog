@@ -1,3 +1,4 @@
+import { formatCuit } from "@/clients/cuit";
 import { emailButton, emailLayout, escapeHtml } from "./layout";
 
 export type NewClient = {
@@ -23,7 +24,7 @@ export function newClientEmail(siteUrl: string, client: NewClient) {
   const details = [
     ["Comercio", client.store_name],
     ["Razón social", client.business_name],
-    ["CUIT", client.tax_id],
+    ["CUIT", formatCuit(client.tax_id)],
     ["Contacto", client.contact_name],
     ["Teléfono", client.phone],
     ["Email", client.email],

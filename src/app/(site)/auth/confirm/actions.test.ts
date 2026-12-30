@@ -34,6 +34,12 @@ vi.mock("next/navigation", () => ({
   },
 }));
 
+const afterCallbacks = vi.hoisted(() => [] as (() => Promise<void> | void)[]);
+vi.mock("next/server", () => ({
+  after: (callback: () => Promise<void> | void) =>
+    afterCallbacks.push(callback),
+}));
+
 const valid = {
   token_hash: "abc",
   business_name: "Business",
@@ -56,8 +62,14 @@ const submit = (overrides: Record<string, string | undefined> = {}) => {
   return confirmEmail({}, form);
 };
 
+// after() runs once the response is sent.
+const runAfterCallbacks = async () => {
+  for (const callback of afterCallbacks.splice(0)) await callback();
+};
+
 beforeEach(() => {
   vi.clearAllMocks();
+  afterCallbacks.length = 0;
   vi.spyOn(console, "error").mockImplementation(() => {});
   vi.stubEnv("SUPABASE_SECRET_KEY", "secret-key");
   vi.stubEnv("SITE_URL", "https://shop.example");
@@ -317,13 +329,14 @@ test.each([undefined, ""])(
 
 test("a registered client is announced to the admin once, with a link to the client", async () => {
   await expect(submit()).rejects.toThrow("redirect:/registro/confirmado");
+  await runAfterCallbacks();
 
   expect(email.sendEmail).toHaveBeenCalledTimes(1);
   const sent = email.sendEmail.mock.calls[0][0];
   expect(sent.to).toBe("admin@example.com");
   expect(sent.subject).toBe("Nuevo cliente para aprobar: Store");
   expect(sent.html).toContain("Business");
-  expect(sent.text).toContain("CUIT: 20123456786");
+  expect(sent.text).toContain("CUIT: 20-12345678-6");
   expect(sent.text).toContain("https://shop.example/admin/clientes/user-1");
 });
 
@@ -332,6 +345,7 @@ test.each([
   ["a missing captcha", async () => submit({ captchaToken: "" })],
 ])("%s sends no notice to the admin", async (_name, run) => {
   await run();
+  await runAfterCallbacks();
 
   expect(email.sendEmail).not.toHaveBeenCalled();
 });
@@ -340,6 +354,7 @@ test("a failing registration sends no notice to the admin", async () => {
   supabase.rpc.mockResolvedValue({ error: { code: "23505", message: "x" } });
 
   await expect(submit()).rejects.toThrow(failed);
+  await runAfterCallbacks();
 
   expect(email.sendEmail).not.toHaveBeenCalled();
 });
@@ -348,16 +363,19 @@ test("a failing password update sends no notice to the admin", async () => {
   supabase.updateUserById.mockResolvedValue({ error: { code: "x" } });
 
   await expect(submit()).rejects.toThrow(failed);
+  await runAfterCallbacks();
 
   expect(email.sendEmail).not.toHaveBeenCalled();
 });
 
-test("the notice goes out after the sign-in", async () => {
+test("the notice goes out after the response, so a slow mail server never delays the user", async () => {
   await expect(submit()).rejects.toThrow("redirect:/registro/confirmado");
 
-  expect(supabase.signInWithPassword.mock.invocationCallOrder[0]).toBeLessThan(
-    email.sendEmail.mock.invocationCallOrder[0],
-  );
+  expect(supabase.signInWithPassword).toHaveBeenCalled();
+  expect(email.sendEmail).not.toHaveBeenCalled();
+
+  await runAfterCallbacks();
+  expect(email.sendEmail).toHaveBeenCalledTimes(1);
 });
 
 test.each([
@@ -367,6 +385,7 @@ test.each([
   vi.stubEnv(missing, "");
 
   await expect(submit()).rejects.toThrow("redirect:/registro/confirmado");
+  await runAfterCallbacks();
 
   expect(email.sendEmail).not.toHaveBeenCalled();
   expect(console.error).toHaveBeenCalledWith(
@@ -384,6 +403,7 @@ test("a failed notice logs no email address", async () => {
   );
 
   await expect(submit()).rejects.toThrow("redirect:/registro/confirmado");
+  await runAfterCallbacks();
 
   expect(console.error).toHaveBeenCalledWith(
     "Could not email the new client notice",
@@ -398,6 +418,7 @@ test("a user that already has a client sends no second notice", async () => {
   supabase.existing.mockResolvedValue({ data: { id: "user-1" }, error: null });
 
   await expect(submit()).rejects.toThrow(failed);
+  await runAfterCallbacks();
 
   expect(email.sendEmail).not.toHaveBeenCalled();
 });
@@ -415,6 +436,7 @@ test.each([
   arrange();
 
   await expect(submit()).rejects.toThrow("redirect:/registro/confirmado");
+  await runAfterCallbacks();
 
   expect(supabase.deleteUser).not.toHaveBeenCalled();
   expect(supabase.signInWithPassword).toHaveBeenCalled();

@@ -1,6 +1,7 @@
 "use server";
 
 import { redirect } from "next/navigation";
+import { after } from "next/server";
 
 import { createAdminClient } from "@/auth/adminClient";
 import { CAPTCHA_FAILED, captchaToken } from "@/auth/captcha";
@@ -126,8 +127,8 @@ async function register(
     logFailure("Signing in after registration failed", error);
   }
 
-  // After the sign-in, so a slow mail server never delays the user's session.
-  await notifyAdmin(userId, email, values);
+  // After the response, so a slow mail server never delays the user.
+  after(() => notifyAdmin(userId, email, values));
 
   return REDIRECTS.confirmed;
 }

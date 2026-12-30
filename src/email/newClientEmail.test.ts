@@ -26,7 +26,7 @@ test("lists the store details and links to the client in the admin panel", () =>
   expect(subject).toContain("Store");
   expect(html).toContain(`href="${url}"`);
   expect(text).toContain(url);
-  for (const value of ["Business SA", "20123456786", "shop@example.com"]) {
+  for (const value of ["Business SA", "20-12345678-6", "shop@example.com"]) {
     expect(html).toContain(value);
     expect(text).toContain(value);
   }
