@@ -37,7 +37,7 @@ pnpm db:test
 
 ## Email
 
-The app sends its own emails (the approval notice, and each order to the distributor with a copy to the client) over SMTP with `nodemailer`. The server-only variables are `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `EMAIL_FROM`, `SITE_URL` (the public address, used for the links and the logo) and `ORDER_EMAIL_TO` (the distributor's inbox, where orders go); an empty `SMTP_USER` means no authentication.
+The app sends its own emails (the approval notice, the notice to the distributor when a new client registers, and each order to the distributor with a copy to the client) over SMTP with `nodemailer`. The server-only variables are `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `EMAIL_FROM`, `SITE_URL` (the public address, used for the links and the logo) and `ORDER_EMAIL_TO` (the distributor's inbox, where orders and new-client notices go); an empty `SMTP_USER` means no authentication.
 
 The order to the distributor carries the order note ("Nota de pedido") as a PDF attachment, the same one the sent order's page opens at `/pedidos/<id>/nota.pdf` to print. When the client wrote an "Aclaraciones" note in the cart, the email, the client's copy and the order note show it, and the note reserves room on the first page of the PDF (`src/orders/noteRows.ts`). It is drawn with `@react-pdf/renderer`, with the font and logo from `src/orders/note/`; if drawing fails the email still goes out without it.
 
