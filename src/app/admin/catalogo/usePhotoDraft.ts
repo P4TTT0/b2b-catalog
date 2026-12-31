@@ -1,12 +1,13 @@
 "use client";
 
-import { useEffect, useRef, useState, useTransition } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import type { CatalogResult } from "./actions";
-import { orderedBy } from "./completeOrder";
+import { orderedBy } from "./orderedBy";
 import { discardPhotoFiles, saveProductPhotos } from "./photoActions";
 import { uploadPhotos } from "./photoUpload";
-import { useReport, useSave } from "./useSave";
+import { draftMemory, useDraftSave } from "./useDraftSave";
+import { useReport } from "./useSave";
 
 export type ProductImage = { id: string; url: string };
 
@@ -20,17 +21,7 @@ type Draft = { order: string[]; removed: string[]; added: DraftPhoto[] };
 
 const EMPTY: Draft = { order: [], removed: [], added: [] };
 
-// A save on its way: the photos it leaves (`key`), the ones the server listed when it was sent (`from`), and whether it
-// already worked. Until the list catches up, the draft is compared with it and not with the list.
-type Sent = { key: string; from: string; landed: boolean };
-
-// The photo changes of a save that failed after the admin moved on, by product code: they come back when the product
-// opens again. A later save that works clears them.
-const failedDrafts = new Map<string, Draft>();
-
-// The panels open right now, by product code: one that reopened the product before its save failed takes the changes
-// back, if it has none of its own.
-const openDrafts = new Map<string, (failed: Draft) => boolean>();
+const memory = draftMemory<Draft>();
 
 const keyOf = (photos: ProductImage[]) =>
   photos.map((photo) => photo.id).join();
@@ -58,50 +49,34 @@ function discardFiles(paths: (string | undefined)[]) {
 // The files of the new ones go up meanwhile, so saving is quick; if the admin leaves without saving they are removed.
 export function usePhotoDraft(code: string, images: ProductImage[]) {
   const report = useReport();
-  const runSave = useSave();
-  const [, startTransition] = useTransition();
-  const [draft, setDraft] = useState(() => failedDrafts.get(code) ?? EMPTY);
-  const [sent, setSent] = useState<Sent | null>(null);
+  const [draft, setDraft] = useState(() => memory.failed.get(code) ?? EMPTY);
 
   const photos = photosOf(images, draft);
-  const key = keyOf(photos);
-  const listed = keyOf(images);
-  if (sent) {
-    const caughtUp =
-      listed === sent.key
-        ? sent.landed || listed !== sent.from
-        : sent.landed && listed !== sent.from;
-    if (caughtUp) setSent(null);
-  } else if (key === listed && draft !== EMPTY) {
-    // The server has everything: nothing of the draft is left to say.
-    setDraft(EMPTY);
-  }
+  const { dirty, save: run } = useDraftSave({
+    code,
+    memory,
+    draft,
+    empty: EMPTY,
+    setDraft,
+    key: keyOf(photos),
+    listed: keyOf(images),
+  });
   const uploading = photos.some(
     (photo) => photo.upload && photo.upload.status !== "ready",
   );
-  const dirty = key !== (sent?.key ?? listed);
-
   const mounted = useRef(true);
   // The photos some save has carried. Their files are never removed from here: that save may still be running, or be
   // tried again, and a photo without its file is worse than a file without a photo.
   const carried = useRef(new Set<string>());
-  const latest = useRef({ draft, dirty, sent });
+  const latest = useRef({ draft, dirty });
   useEffect(() => {
-    latest.current = { draft, dirty, sent };
+    latest.current = { draft, dirty };
   });
   useEffect(() => {
     mounted.current = true;
-    failedDrafts.delete(code);
-    const take = (failed: Draft) => {
-      if (latest.current.draft !== EMPTY || latest.current.sent) return false;
-      setDraft(failed);
-      return true;
-    };
-    openDrafts.set(code, take);
     const kept = carried.current;
     return () => {
       mounted.current = false;
-      if (openDrafts.get(code) === take) openDrafts.delete(code);
       // Later, because React's strict mode unmounts and mounts again at once.
       setTimeout(() => {
         if (mounted.current || !latest.current.dirty) return;
@@ -112,7 +87,7 @@ export function usePhotoDraft(code: string, images: ProductImage[]) {
         freePreviews(dropped);
       });
     };
-  }, [code]);
+  }, []);
 
   // Frees the previews no longer in the draft.
   const previews = useRef<DraftPhoto[]>([]);
@@ -184,37 +159,21 @@ export function usePhotoDraft(code: string, images: ProductImage[]) {
   const reorder = (order: string[]) =>
     setDraft((current) => ({ ...current, order }));
 
-  // Runs in the background, like every save of the catalog: the photos count as saved at once, and a failure makes
-  // them unsaved again, here or when the product opens the next time.
   function save(describe: (failure: CatalogResult) => CatalogResult) {
     if (!dirty || uploading) return;
-    const sending: Sent = { key, from: listed, landed: false };
-    setSent(sending);
     draft.added.forEach((photo) => carried.current.add(photo.id));
-    startTransition(async () => {
-      const result = await runSave(
-        () =>
-          saveProductPhotos(
-            code,
-            photos.map(({ id, path }) => ({ id, path })),
-            draft.removed,
-          ),
-        describe,
-      );
-      if (result.ok) {
-        failedDrafts.delete(code);
-        // Only the last save sent decides: a newer one carries everything this one did.
-        setSent((now) =>
-          now === sending ? { ...sending, landed: true } : now,
-        );
+    run(
+      () =>
+        saveProductPhotos(
+          code,
+          photos.map(({ id, path }) => ({ id, path })),
+          draft.removed,
+        ),
+      describe,
+      () => {
         if (!mounted.current) freePreviews(draft.added);
-        return;
-      }
-      setSent((now) => (now === sending ? null : now));
-      if (!mounted.current && !openDrafts.get(code)?.(draft)) {
-        failedDrafts.set(code, draft);
-      }
-    });
+      },
+    );
   }
 
   return { photos, dirty, uploading, add, remove, reorder, save };

@@ -1,72 +1,38 @@
-import { act, fireEvent, render, screen } from "@testing-library/react";
-import { afterEach, beforeEach, expect, test, vi } from "vitest";
+import { fireEvent, render, screen } from "@testing-library/react";
+import { beforeEach, expect, test, vi } from "vitest";
 
 import { ActionHintProvider } from "@/ui/ActionHint";
 
-import {
-  addVariant,
-  deleteVariant,
-  renameVariant,
-  reorderVariants,
-  setVariantSoldOut,
-} from "./variantActions";
+import type { Variant } from "./useVariantDraft";
 import { VariantsEditor } from "./VariantsEditor";
 
-vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn() }) }));
-vi.mock("./variantActions", () => ({
-  addVariant: vi.fn(),
-  renameVariant: vi.fn(),
-  setVariantSoldOut: vi.fn(),
-  deleteVariant: vi.fn(),
-  reorderVariants: vi.fn(),
-}));
-
-// A save that is still running. Finished after the test: a pending action would hold back the rest of the file.
-const running: (() => void)[] = [];
-const hang = (action: {
-  mockReturnValue: (
-    value: Promise<{ ok: boolean; message: string }>,
-  ) => unknown;
-}) =>
-  vi
-    .mocked(action)
-    .mockReturnValue(
-      new Promise((resolve) =>
-        running.push(() => resolve({ ok: true, message: "" })),
-      ),
-    );
-afterEach(async () => {
-  await act(async () => running.splice(0).forEach((finish) => finish()));
-});
-
-const variants = [
+const variants: Variant[] = [
   { id: "a", name: "Rojo", soldOut: false },
   { id: "b", name: "Azul", soldOut: true },
   { id: "c", name: "Verde", soldOut: false },
 ];
+const onChange = vi.fn<(variants: Variant[]) => void>();
+const sent = () => onChange.mock.calls[0][0];
 
-const renderEditor = () =>
+const renderEditor = (list = variants, firstSoldOut = false) =>
   render(
     <ActionHintProvider>
-      <VariantsEditor code="41210" variants={variants} />
+      <VariantsEditor
+        variants={list}
+        firstSoldOut={firstSoldOut}
+        onChange={onChange}
+      />
     </ActionHintProvider>,
   );
 
-beforeEach(() => {
-  vi.resetAllMocks();
-  for (const action of [
-    addVariant,
-    renameVariant,
-    setVariantSoldOut,
-    deleteVariant,
-    reorderVariants,
-  ]) {
-    vi.mocked(action).mockResolvedValue({ ok: true, message: "" });
-  }
-});
+beforeEach(() => onChange.mockReset());
 
 const newName = () =>
   screen.getByRole("textbox", { name: "Nombre de la nueva variante" });
+const add = (name: string) => {
+  fireEvent.change(newName(), { target: { value: name } });
+  fireEvent.keyDown(newName(), { key: "Enter" });
+};
 
 test("lists the variants with their sold-out state", () => {
   renderEditor();
@@ -79,70 +45,68 @@ test("lists the variants with their sold-out state", () => {
   ).toBe("true");
 });
 
-test("a new variant is added with Enter, without submitting the form", async () => {
+test("Enter adds a variant at the end, on sale, without submitting the form", () => {
   const submit = vi.fn((event: { preventDefault: () => void }) =>
     event.preventDefault(),
   );
   render(
     <form onSubmit={submit}>
       <ActionHintProvider>
-        <VariantsEditor code="41210" variants={variants} />
+        <VariantsEditor variants={variants} firstSoldOut onChange={onChange} />
       </ActionHintProvider>
     </form>,
   );
 
-  fireEvent.change(newName(), { target: { value: " Negro " } });
-  await act(async () => {
-    fireEvent.keyDown(newName(), { key: "Enter" });
-  });
+  add(" Negro ");
 
-  expect(addVariant).toHaveBeenCalledWith(
-    "41210",
-    "Negro",
-    expect.stringMatching(/^[0-9a-f-]{36}$/),
-  );
+  expect(sent()).toEqual([
+    ...variants,
+    { id: expect.any(String), name: "Negro", soldOut: false },
+  ]);
+  expect((newName() as HTMLInputElement).value).toBe("");
   expect(submit).not.toHaveBeenCalled();
 });
 
-test("a repeated name shows an error and saves nothing", async () => {
-  renderEditor();
+test("the first variant of a sold-out product starts sold out", () => {
+  renderEditor([], true);
 
-  fireEvent.change(newName(), { target: { value: "Rojo" } });
-  await act(async () => {
-    fireEvent.keyDown(newName(), { key: "Enter" });
-  });
+  add("Negro");
 
-  screen.getByText("Ya hay una variante con ese nombre.");
-  expect(addVariant).not.toHaveBeenCalled();
+  expect(sent()[0].soldOut).toBe(true);
 });
 
-test("renaming in place saves when the field is left", async () => {
+test("a repeated name shows an error and adds nothing", () => {
   renderEditor();
+
+  add("Rojo");
+
+  screen.getByText("Ya hay una variante con ese nombre.");
+  expect(onChange).not.toHaveBeenCalled();
+});
+
+const rename = (name: string) => {
   const field = screen.getByRole("textbox", {
     name: "Nombre de la variante Rojo",
   });
+  fireEvent.change(field, { target: { value: name } });
+  fireEvent.blur(field);
+};
 
-  fireEvent.change(field, { target: { value: "Bordó" } });
-  await act(async () => {
-    fireEvent.blur(field);
-  });
+test("renaming in place counts when the field is left", () => {
+  renderEditor();
 
-  expect(renameVariant).toHaveBeenCalledWith("a", "Bordó");
+  rename("Bordó");
+
+  expect(sent()[0]).toEqual({ id: "a", name: "Bordó", soldOut: false });
 });
 
-test("renaming to a name that exists does not save", async () => {
+test("renaming to a name that exists is refused", () => {
   renderEditor();
-  const field = screen.getByRole("textbox", {
-    name: "Nombre de la variante Rojo",
-  });
 
-  fireEvent.change(field, { target: { value: "Azul" } });
-  await act(async () => {
-    fireEvent.blur(field);
-  });
+  rename("Azul");
 
   screen.getByText("Ya hay una variante con ese nombre.");
-  expect(renameVariant).not.toHaveBeenCalled();
+  expect(onChange).not.toHaveBeenCalled();
 });
 
 test("each variant's switch explains itself in an Agotado hint instead of a label", async () => {
@@ -154,106 +118,31 @@ test("each variant's switch explains itself in an Agotado hint instead of a labe
   expect((await screen.findByRole("tooltip")).textContent).toBe("Agotado");
 });
 
-test("the switch marks one variant sold out at once", async () => {
+test("the switch marks one variant sold out", () => {
   renderEditor();
 
-  await act(async () => {
-    fireEvent.click(screen.getByRole("switch", { name: "Agotado Rojo" }));
-  });
+  fireEvent.click(screen.getByRole("switch", { name: "Agotado Rojo" }));
 
-  expect(setVariantSoldOut).toHaveBeenCalledWith("a", true);
+  expect(sent().map((variant) => variant.soldOut)).toEqual([true, true, false]);
 });
 
-test("deleting is one click and the variant goes at once", async () => {
-  hang(vi.mocked(deleteVariant));
+test("deleting is one click", () => {
   renderEditor();
 
-  await act(async () => {
-    fireEvent.click(
-      screen.getByRole("button", { name: "Borrar la variante Rojo" }),
-    );
-  });
+  fireEvent.click(
+    screen.getByRole("button", { name: "Borrar la variante Rojo" }),
+  );
 
-  expect(deleteVariant).toHaveBeenCalledWith("a");
-  expect(screen.queryByRole("switch", { name: "Agotado Rojo" })).toBeNull();
+  expect(sent().map((variant) => variant.id)).toEqual(["b", "c"]);
 });
 
-test("nothing waits for the server: variants added in a row all show and save in order", async () => {
-  hang(vi.mocked(addVariant));
+test("the arrow keys on the grip reorder the variants, and the first one cannot move up", () => {
   renderEditor();
+  const grip = screen.getByRole("button", { name: "Mover la variante Rojo" });
 
-  for (const name of ["Negro", "Gris", "Rosa"]) {
-    fireEvent.change(newName(), { target: { value: name } });
-    await act(async () => {
-      fireEvent.keyDown(newName(), { key: "Enter" });
-    });
-  }
+  fireEvent.keyDown(grip, { key: "ArrowUp" });
+  expect(onChange).not.toHaveBeenCalled();
+  fireEvent.keyDown(grip, { key: "ArrowDown" });
 
-  expect(vi.mocked(addVariant).mock.calls.map((call) => call[1])).toEqual([
-    "Negro",
-    "Gris",
-    "Rosa",
-  ]);
-  expect(screen.getAllByRole("switch")).toHaveLength(6);
-  expect((newName() as HTMLInputElement).value).toBe("");
-  const ids = vi.mocked(addVariant).mock.calls.map((call) => call[2]);
-  expect(new Set(ids).size).toBe(3);
-  expect(
-    screen.getByRole("button", { name: "Agregar" }).hasAttribute("disabled"),
-  ).toBe(true);
-});
-
-test("a variant that could not be saved goes away and its name comes back to the field", async () => {
-  vi.mocked(addVariant).mockRejectedValue(new Error("offline"));
-  renderEditor();
-
-  fireEvent.change(newName(), { target: { value: "Negro" } });
-  await act(async () => {
-    fireEvent.keyDown(newName(), { key: "Enter" });
-  });
-
-  await vi.waitFor(() => expect(screen.getAllByRole("switch")).toHaveLength(3));
-  expect((newName() as HTMLInputElement).value).toBe("Negro");
-});
-
-test("reordering while an earlier save is in flight still sends the last order", async () => {
-  hang(vi.mocked(reorderVariants));
-  renderEditor();
-  const grip = () =>
-    screen.getByRole("button", { name: "Mover la variante Rojo" });
-
-  await act(async () => {
-    fireEvent.keyDown(grip(), { key: "ArrowDown" });
-  });
-  await act(async () => {
-    fireEvent.keyDown(grip(), { key: "ArrowDown" });
-  });
-
-  expect(reorderVariants).toHaveBeenLastCalledWith("41210", ["b", "c", "a"]);
-});
-
-test("the arrow keys on the grip reorder the variants", async () => {
-  renderEditor();
-
-  await act(async () => {
-    fireEvent.keyDown(
-      screen.getByRole("button", { name: "Mover la variante Rojo" }),
-      { key: "ArrowDown" },
-    );
-  });
-
-  expect(reorderVariants).toHaveBeenCalledWith("41210", ["b", "a", "c"]);
-});
-
-test("the first variant cannot move up", async () => {
-  renderEditor();
-
-  await act(async () => {
-    fireEvent.keyDown(
-      screen.getByRole("button", { name: "Mover la variante Rojo" }),
-      { key: "ArrowUp" },
-    );
-  });
-
-  expect(reorderVariants).not.toHaveBeenCalled();
+  expect(sent().map((variant) => variant.id)).toEqual(["b", "a", "c"]);
 });
