@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen } from "@testing-library/react";
 import { useState } from "react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
@@ -95,4 +95,55 @@ test("a strip that fits does not move", () => {
 
   expect(selected()).toBe(4);
   expect(scrollTo).not.toHaveBeenCalled();
+});
+
+test("zooming and a page scroll that passes over the strip leave the photo alone", () => {
+  render(<Strip count={13} />);
+  const list = screen.getByRole("list");
+
+  expect(fireEvent.wheel(list, { deltaY: 100, ctrlKey: true })).toBe(true);
+  fireEvent.wheel(list, { deltaY: 100, cancelable: false });
+
+  expect(selected()).toBe(0);
+});
+
+test("a photo selected by hand is centered again when the strip is redrawn", () => {
+  let report = () => {};
+  vi.stubGlobal(
+    "ResizeObserver",
+    class {
+      constructor(run: () => void) {
+        report = run;
+      }
+      observe() {
+        report();
+      }
+      disconnect() {}
+    },
+  );
+  const width = vi.spyOn(HTMLElement.prototype, "clientWidth", "get");
+  const resize = (px: number) =>
+    act(() => {
+      width.mockReturnValue(px);
+      report();
+    });
+  width.mockReturnValue(343);
+  render(<Strip count={8} />);
+  const list = screen.getByRole("list");
+  fireEvent.touchMove(list);
+  fireEvent.scroll(list, { target: { scrollLeft: 240 } });
+  expect(selected()).toBe(4);
+
+  resize(720);
+  scrollTo.mockReset();
+  resize(343);
+
+  expect(scrollTo).toHaveBeenCalledWith({ left: 240, behavior: "smooth" });
+});
+
+test("a long strip is a single tab stop", () => {
+  render(<Strip count={13} />);
+
+  const stops = screen.getAllByRole("button").filter((b) => b.tabIndex === 0);
+  expect(stops).toEqual([screen.getByRole("button", { name: "Ver foto 1" })]);
 });

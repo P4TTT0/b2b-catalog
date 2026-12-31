@@ -2,7 +2,8 @@
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
 
-// In px, as the classes below draw them: a thumbnail (size-13) and its gap, and the strip's padding and border.
+// In px, as the classes below draw them (px too, so a larger default font does not move them apart): a thumbnail and
+// its gap, and the strip's padding and border.
 const THUMB = 52;
 const STEP = THUMB + 8;
 const EDGES = 20;
@@ -56,8 +57,9 @@ export function PhotoThumbs({
   useEffect(() => {
     if (!carousel) return;
     // The strip is already there, still under the finger.
-    if (selectedByHand.current === current) return;
+    const inPlace = selectedByHand.current === current;
     selectedByHand.current = null;
+    if (inPlace) return;
     byHand.current = false;
     list.current?.scrollTo({
       left: current * STEP,
@@ -73,6 +75,8 @@ export function PhotoThumbs({
     const strip = list.current;
     if (!strip || !carousel) return;
     const onWheel = (event: WheelEvent) => {
+      // Zooming, or a scroll of the page that began elsewhere and only passes over the strip.
+      if (event.ctrlKey || !event.cancelable) return;
       if (Math.abs(event.deltaX) > Math.abs(event.deltaY)) {
         byHand.current = true;
         return;
@@ -112,7 +116,7 @@ export function PhotoThumbs({
       style={
         carousel ? { width, paddingInline: (width - 4 - THUMB) / 2 } : undefined
       }
-      className={`pointer-events-none absolute bottom-3 left-1/2 flex w-fit max-w-[calc(100%-1.5rem)] -translate-x-1/2 translate-y-2 gap-2 overflow-x-auto rounded-md border-2 bg-paper/90 p-2 opacity-0 transition-[opacity,translate] [scrollbar-width:none] group-has-[:focus-visible]:pointer-events-auto group-has-[:focus-visible]:translate-y-0 group-has-[:focus-visible]:opacity-100 group-hover:pointer-events-auto group-hover:translate-y-0 group-hover:opacity-100 ${
+      className={`pointer-events-none absolute bottom-3 left-1/2 flex w-fit max-w-[calc(100%-1.5rem)] -translate-x-1/2 translate-y-2 gap-[8px] overflow-x-auto rounded-md border-2 bg-paper/90 p-[8px] opacity-0 transition-[opacity,translate] [scrollbar-width:none] group-has-[:focus-visible]:pointer-events-auto group-has-[:focus-visible]:translate-y-0 group-has-[:focus-visible]:opacity-100 group-hover:pointer-events-auto group-hover:translate-y-0 group-hover:opacity-100 ${
         carousel ? "snap-x snap-mandatory overscroll-x-contain" : ""
       }`}
     >
@@ -122,8 +126,10 @@ export function PhotoThumbs({
             type="button"
             aria-label={`Ver foto ${index + 1}`}
             aria-current={index === current ? "true" : undefined}
+            // A long strip is one tab stop: the frame's arrows reach the other photos.
+            tabIndex={carousel && index !== current ? -1 : undefined}
             onClick={() => onSelect(index)}
-            className={`relative block size-13 overflow-hidden rounded-sm border-2 bg-surface transition-colors focus-ring ${
+            className={`relative block size-[52px] overflow-hidden rounded-sm border-2 bg-surface transition-colors focus-ring ${
               index === current
                 ? "border-navy"
                 : "border-divider hover:border-blue"
