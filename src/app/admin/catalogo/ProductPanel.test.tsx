@@ -8,6 +8,7 @@ import type { AdminProductDetail } from "./adminProducts";
 import { discardPhotoFiles, saveProductPhotos } from "./photoActions";
 import { uploadPhotos, type UploadProgress } from "./photoUpload";
 import { ProductPanel } from "./ProductPanel";
+import { saveProductVariants } from "./variantActions";
 import { ResultToaster } from "@/ui/ResultToast";
 
 const push = vi.fn();
@@ -17,6 +18,9 @@ vi.mock("./actions", () => ({ saveProduct: vi.fn(), markReviewed: vi.fn() }));
 vi.mock("./photoActions", () => ({
   saveProductPhotos: vi.fn(),
   discardPhotoFiles: vi.fn(async () => {}),
+}));
+vi.mock("./variantActions", () => ({
+  saveProductVariants: vi.fn(async () => ({ ok: true, message: "" })),
 }));
 vi.mock("./photoUpload", () => ({ uploadPhotos: vi.fn() }));
 
@@ -833,4 +837,27 @@ test("the notices show inside the drawer, over it", async () => {
 
   const notice = await screen.findByText("Falló.");
   expect(screen.getByRole("dialog").contains(notice)).toBe(true);
+});
+
+test("variant changes wait for Guardar and closing asks about them too", async () => {
+  renderPanel({
+    variants: [
+      { id: "a", name: "Rojo", soldOut: false },
+      { id: "b", name: "Azul", soldOut: false },
+    ],
+  });
+
+  await submit("Borrar la variante Rojo");
+  expect(saveProductVariants).not.toHaveBeenCalled();
+  await submit("Cerrar");
+  screen.getByRole("alertdialog", { name: "Tenés cambios sin guardar" });
+  await submit("Seguir editando");
+  await submit("Guardar");
+
+  expect(saveProductVariants).toHaveBeenCalledWith(
+    "41210",
+    [{ id: "b", name: "Azul", soldOut: false }],
+    ["a"],
+  );
+  expect(saveProduct).not.toHaveBeenCalled();
 });

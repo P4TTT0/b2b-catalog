@@ -1,7 +1,7 @@
 "use client";
 
 import { Plus, Trash2 } from "lucide-react";
-import { useId, useOptimistic, useState, useTransition } from "react";
+import { useId, useState } from "react";
 
 import { ActionHint } from "@/ui/ActionHint";
 import { ReorderGrip } from "@/ui/ReorderGrip";
@@ -9,84 +9,41 @@ import { useReorderDrag } from "@/ui/useReorderDrag";
 
 import { InlineNameField } from "../InlineNameField";
 import { variantNameError } from "../nameError";
-import type { CatalogResult } from "./actions";
-import { orderedBy } from "./completeOrder";
 import { SoldOutSwitch } from "./ProductTable";
-import { useSave } from "./useSave";
-import {
-  addVariant,
-  deleteVariant,
-  renameVariant,
-  reorderVariants,
-  setVariantSoldOut,
-} from "./variantActions";
+import type { Variant } from "./useVariantDraft";
 
 const focus = "focus-ring";
 
-export type Variant = { id: string; name: string; soldOut: boolean };
-
-type Change =
-  | { kind: "rename"; id: string; name: string }
-  | { kind: "soldOut"; id: string; soldOut: boolean }
-  | { kind: "add"; variant: Variant }
-  | { kind: "remove"; id: string }
-  | { kind: "order"; ids: string[] };
-
-function applyChange(variants: Variant[], change: Change) {
-  switch (change.kind) {
-    case "rename":
-      return variants.map((v) =>
-        v.id === change.id ? { ...v, name: change.name } : v,
-      );
-    case "soldOut":
-      return variants.map((v) =>
-        v.id === change.id ? { ...v, soldOut: change.soldOut } : v,
-      );
-    case "add":
-      return [...variants, change.variant];
-    case "remove":
-      return variants.filter((v) => v.id !== change.id);
-    case "order":
-      return orderedBy(variants, change.ids);
-  }
-}
-
-// The variants of a product (models or colors). Every change is shown at once and saved in the background, and nothing
-// waits for the server: the admin can add, rename, reorder and delete one after another. The saves reach the server in
-// the order they were made, so a variant added a moment ago can already be renamed or moved. If one fails, the list
-// goes back to what the server has and a notice says so. They are reordered by dragging the grip (mouse or touch), or
-// with the up and down arrow keys while it has the focus. Deleting is one click.
+// The variants of a product (models or colors). Nothing is saved here: the panel does it with Guardar
+// (useVariantDraft). They are reordered by dragging the grip (mouse or touch), or with the up and down arrow keys while
+// it has the focus. Deleting is one click.
 export function VariantsEditor({
-  code,
   variants,
+  firstSoldOut,
+  onChange,
 }: {
-  code: string;
   variants: Variant[];
+  // The product's own state, which its first variant takes: adding it must not put the product back on sale.
+  firstSoldOut: boolean;
+  onChange: (variants: Variant[]) => void;
 }) {
-  const save = useSave();
-  const [, startTransition] = useTransition();
-  const [shown, change] = useOptimistic(variants, applyChange);
   const [adding, setAdding] = useState("");
   const [addError, setAddError] = useState<string | null>(null);
   const addErrorId = useId();
 
-  function run(optimistic: Change, task: () => Promise<CatalogResult>) {
-    startTransition(async () => {
-      change(optimistic);
-      await save(task);
-    });
-  }
+  const patch = (id: string, change: Partial<Variant>) =>
+    onChange(variants.map((v) => (v.id === id ? { ...v, ...change } : v)));
 
   function move(from: number, to: number) {
-    if (to < 0 || to >= shown.length || to === from) return;
-    const ids = shown.map((v) => v.id);
-    ids.splice(to, 0, ...ids.splice(from, 1));
-    run({ kind: "order", ids }, () => reorderVariants(code, ids));
+    if (to < 0 || to >= variants.length || to === from) return;
+    const list = [...variants];
+    list.splice(to, 0, ...list.splice(from, 1));
+    onChange(list);
   }
 
   const { dragging, announcement, itemProps, gripProps, liftStyle, dropSide } =
     useReorderDrag({
-      ids: shown.map((v) => v.id),
+      ids: variants.map((v) => v.id),
       onMove: move,
     });
 
@@ -94,23 +51,19 @@ export function VariantsEditor({
     const name = adding.trim();
     const problem = variantNameError(
       name,
-      shown.map((v) => v.name),
+      variants.map((v) => v.name),
     );
     setAddError(problem);
     if (problem) return;
-    // The field is free for the next one at once; a name that could not be saved comes back if it is still empty.
-    const id = crypto.randomUUID();
     setAdding("");
-    const saving = save(() => addVariant(code, name, id));
-    // Outside the transition: a state update inside it would keep the new variant on screen after a failure.
-    void saving.then((result) => {
-      if (!result.ok)
-        startTransition(() => setAdding((typed) => typed || name));
-    });
-    startTransition(async () => {
-      change({ kind: "add", variant: { id, name, soldOut: false } });
-      await saving;
-    });
+    onChange([
+      ...variants,
+      {
+        id: crypto.randomUUID(),
+        name,
+        soldOut: variants.length === 0 && firstSoldOut,
+      },
+    ]);
   }
 
   return (
@@ -118,9 +71,9 @@ export function VariantsEditor({
       <p role="status" aria-live="polite" className="sr-only">
         {announcement}
       </p>
-      {shown.length > 0 && (
+      {variants.length > 0 && (
         <ul className="flex flex-col gap-2">
-          {shown.map((variant) => {
+          {variants.map((variant) => {
             const side = dropSide(variant.id);
             return (
               <li
@@ -150,43 +103,30 @@ export function VariantsEditor({
                   validate={(name) =>
                     variantNameError(
                       name,
-                      shown.filter((v) => v !== variant).map((v) => v.name),
+                      variants.filter((v) => v !== variant).map((v) => v.name),
                     )
                   }
-                  onRename={(name) =>
-                    run({ kind: "rename", id: variant.id, name }, () =>
-                      renameVariant(variant.id, name),
-                    )
-                  }
+                  onRename={(name) => patch(variant.id, { name })}
                 />
                 <ActionHint lines={["Agotado"]}>
                   <SoldOutSwitch
                     code={variant.name}
                     checked={variant.soldOut}
                     onToggle={() =>
-                      run(
-                        {
-                          kind: "soldOut",
-                          id: variant.id,
-                          soldOut: !variant.soldOut,
-                        },
-                        () => setVariantSoldOut(variant.id, !variant.soldOut),
-                      )
+                      patch(variant.id, { soldOut: !variant.soldOut })
                     }
                   />
                 </ActionHint>
                 <ActionHint
                   lines={[
-                    "Borra la variante y la saca de los carritos que la tengan. No se puede deshacer.",
+                    "Al guardar, borra la variante y la saca de los carritos que la tengan.",
                   ]}
                 >
                   <button
                     type="button"
                     aria-label={`Borrar la variante ${variant.name}`}
                     onClick={() =>
-                      run({ kind: "remove", id: variant.id }, () =>
-                        deleteVariant(variant.id),
-                      )
+                      onChange(variants.filter((v) => v.id !== variant.id))
                     }
                     className={`flex size-11 flex-none items-center justify-center rounded-md border-2 border-transparent text-navy hover:bg-surface ${focus}`}
                   >

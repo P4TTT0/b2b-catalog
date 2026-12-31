@@ -7,7 +7,7 @@ import { ActionHint } from "@/ui/ActionHint";
 import { useReorderDrag } from "@/ui/useReorderDrag";
 
 import type { CatalogResult } from "../actions";
-import { orderedBy } from "../completeOrder";
+import { orderedBy } from "../orderedBy";
 import { useSave } from "../useSave";
 import { createCategory, reorderCategories } from "./actions";
 import type { AdminCategory, AdminCategoryNode } from "./adminCategories";

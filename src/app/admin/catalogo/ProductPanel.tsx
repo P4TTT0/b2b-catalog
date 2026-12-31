@@ -37,6 +37,7 @@ import { PhotoStrip } from "./PhotoStrip";
 import { VariantsEditor } from "./VariantsEditor";
 import { usePhotoDraft } from "./usePhotoDraft";
 import { useSave } from "./useSave";
+import { useVariantDraft } from "./useVariantDraft";
 import {
   minQuantityError,
   validateProduct,
@@ -304,6 +305,7 @@ function ProductForm({
   const router = useRouter();
   const save = useSave();
   const photos = usePhotoDraft(product.code, product.images);
+  const variants = useVariantDraft(product.code, product.variants);
   const [, startTransition] = useTransition();
   const descriptionId = useId();
   const serverValues = initialValues(product);
@@ -373,9 +375,10 @@ function ProductForm({
   }
 
   const dirty = !sameValues(values, baseline);
-  const unsaved = dirty || photos.dirty;
+  const unsaved = dirty || photos.dirty || variants.dirty;
   useEffect(() => onDirtyChange(unsaved), [unsaved, onDirtyChange]);
 
+  const hasVariants = variants.variants.length > 0;
   const describeFailure = (failure: CatalogResult): CatalogResult =>
     mounted.current
       ? failure
@@ -391,6 +394,7 @@ function ProductForm({
     if (photos.uploading) return;
     if (!dirty) {
       photos.save(describeFailure);
+      variants.save(describeFailure);
       if (go) router.push(nextHref, { scroll: false });
       return;
     }
@@ -412,6 +416,7 @@ function ProductForm({
     }
     setErrors({});
     photos.save(describeFailure);
+    variants.save(describeFailure);
     setBaseline(sent);
     setInflight((count) => count + 1);
 
@@ -419,7 +424,7 @@ function ProductForm({
     data.set("code", product.code);
     for (const key of FIELDS) {
       // A product with variants sends no flag: its variants decide.
-      if (key === "soldOut" && product.variants.length > 0) continue;
+      if (key === "soldOut" && hasVariants) continue;
       data.set(key, String(sent[key]));
     }
     if (go) router.push(nextHref, { scroll: false });
@@ -450,7 +455,6 @@ function ProductForm({
   }
 
   const hasPrice = product.price !== null;
-  const hasVariants = product.variants.length > 0;
   // Shown as the admin types, so the form never waits for a save to say the pair does not work.
   const minError = minQuantityError(values.minQuantity, values.step);
   // The offer has ended: the site no longer shows it, so neither does the percentage.
@@ -693,12 +697,16 @@ function ProductForm({
           title="Variantes"
           help={
             <HelpTip label="Cómo funcionan las variantes">
-              Modelos o colores del producto. Los cambios se guardan al
-              instante. El producto figura agotado cuando todas están agotadas.
+              Modelos o colores del producto. El producto figura agotado cuando
+              todas están agotadas.
             </HelpTip>
           }
         >
-          <VariantsEditor code={product.code} variants={product.variants} />
+          <VariantsEditor
+            variants={variants.variants}
+            firstSoldOut={values.soldOut}
+            onChange={variants.change}
+          />
         </Section>
 
         <Section title="Del sistema de gestión">
