@@ -6,6 +6,7 @@ import { useRef, useState, type PointerEvent } from "react";
 
 import { Badge } from "@/ui/Badge";
 import { PhotoDots } from "@/ui/PhotoDots";
+import { PhotoThumbs } from "@/ui/PhotoThumbs";
 
 import { accentStyle } from "./categoryStyle";
 import { FULL_SIZE, MAX_SCALE } from "./photoZoom";
@@ -143,32 +144,21 @@ export function ProductGallery({ product }: { product: ProductDetail }) {
             <ChevronRight aria-hidden="true" className="size-5" />
           </button>
           <PhotoDots count={count} current={shown} />
-          <ul className="pointer-events-none absolute bottom-3 left-1/2 flex w-fit max-w-[calc(100%-1.5rem)] -translate-x-1/2 translate-y-2 gap-2 overflow-x-auto rounded-md border-2 bg-paper/90 p-2 opacity-0 transition-[opacity,translate] group-has-[:focus-visible]:pointer-events-auto group-has-[:focus-visible]:translate-y-0 group-has-[:focus-visible]:opacity-100 group-hover:pointer-events-auto group-hover:translate-y-0 group-hover:opacity-100">
-            {imageUrls.map((url, index) => (
-              <li key={index} className="flex-none">
-                <button
-                  type="button"
-                  aria-label={`Ver foto ${index + 1}`}
-                  aria-current={index === shown ? "true" : undefined}
-                  onClick={() => setShown(index)}
-                  className={`relative block size-13 overflow-hidden rounded-sm border-2 bg-surface transition-colors focus-ring ${
-                    index === shown
-                      ? "border-navy"
-                      : "border-divider hover:border-blue"
-                  }`}
-                >
-                  <ProductPhoto
-                    src={url}
-                    alt=""
-                    icon={category.icon}
-                    sizes="52px"
-                    className="object-contain p-1 mix-blend-multiply"
-                    iconClassName="m-auto size-5 text-line"
-                  />
-                </button>
-              </li>
-            ))}
-          </ul>
+          <PhotoThumbs
+            urls={imageUrls}
+            current={shown}
+            onSelect={setShown}
+            renderPhoto={(url) => (
+              <ProductPhoto
+                src={url}
+                alt=""
+                icon={category.icon}
+                sizes="52px"
+                className="object-contain p-1 mix-blend-multiply"
+                iconClassName="m-auto size-5 text-line"
+              />
+            )}
+          />
         </>
       )}
       {viewing && (

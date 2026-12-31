@@ -5,6 +5,7 @@ import Image from "next/image";
 import { useEffect, useRef, useState } from "react";
 
 import { PhotoDots } from "@/ui/PhotoDots";
+import { PhotoThumbs } from "@/ui/PhotoThumbs";
 
 const roundButton =
   "absolute flex size-10 items-center justify-center rounded-full border-2 bg-white text-navy focus-ring";
@@ -94,31 +95,20 @@ export function PhotoViewer({
             <ChevronRight aria-hidden="true" className="size-5" />
           </button>
           <PhotoDots count={count} current={current} />
-          <ul className="pointer-events-none absolute bottom-3 left-1/2 flex w-fit max-w-[calc(100%-1.5rem)] -translate-x-1/2 translate-y-2 gap-2 overflow-x-auto rounded-md border-2 bg-paper/90 p-2 opacity-0 transition-[opacity,translate] group-has-[:focus-visible]:pointer-events-auto group-has-[:focus-visible]:translate-y-0 group-has-[:focus-visible]:opacity-100 group-hover:pointer-events-auto group-hover:translate-y-0 group-hover:opacity-100">
-            {urls.map((url, position) => (
-              <li key={position} className="flex-none">
-                <button
-                  type="button"
-                  aria-label={`Ver foto ${position + 1}`}
-                  aria-current={position === current ? "true" : undefined}
-                  onClick={() => setIndex(position)}
-                  className={`relative block size-13 overflow-hidden rounded-sm border-2 bg-surface transition-colors focus-ring ${
-                    position === current
-                      ? "border-navy"
-                      : "border-divider hover:border-blue"
-                  }`}
-                >
-                  <Image
-                    src={url}
-                    alt=""
-                    fill
-                    sizes="52px"
-                    className="object-contain p-1 mix-blend-multiply"
-                  />
-                </button>
-              </li>
-            ))}
-          </ul>
+          <PhotoThumbs
+            urls={urls}
+            current={current}
+            onSelect={setIndex}
+            renderPhoto={(url) => (
+              <Image
+                src={url}
+                alt=""
+                fill
+                sizes="52px"
+                className="object-contain p-1 mix-blend-multiply"
+              />
+            )}
+          />
         </>
       )}
     </dialog>
