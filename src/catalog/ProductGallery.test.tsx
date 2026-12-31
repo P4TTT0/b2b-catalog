@@ -77,6 +77,22 @@ test("the photo opens the viewer on the shown photo and closing returns to the g
   expect(document.activeElement).toBe(open);
 });
 
+test("many photos keep the counter and leave out the dots, which would not fit a phone", () => {
+  const photos = (count: number) => ({
+    ...product,
+    imageUrls: Array.from(
+      { length: count },
+      (_, index) => `https://img.test/${index}.jpg`,
+    ),
+  });
+  const { rerender } = render(<ProductGallery product={photos(12)} />);
+  screen.getByTestId("photo-dots");
+
+  rerender(<ProductGallery product={photos(13)} />);
+  screen.getByText("1/13");
+  expect(screen.queryByTestId("photo-dots")).toBeNull();
+});
+
 test("a single photo has no counter, arrows or thumbnails", () => {
   render(
     <ProductGallery

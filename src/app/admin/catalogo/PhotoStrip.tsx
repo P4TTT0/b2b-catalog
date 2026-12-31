@@ -17,8 +17,9 @@ import { DRAG_THRESHOLD, useReorderDrag } from "@/ui/useReorderDrag";
 
 import { orderedBy } from "./completeOrder";
 import { deleteProductImage, reorderProductImages } from "./photoActions";
+import { MAX_PHOTOS } from "./photoCount";
 import { ACCEPTED_TYPES, isAcceptedImage } from "./photoResize";
-import { MAX_PHOTOS, uploadPhotos } from "./photoUpload";
+import { uploadPhotos } from "./photoUpload";
 import { PhotoViewer } from "./PhotoViewer";
 import { useSave } from "./useSave";
 
@@ -42,7 +43,7 @@ const hasFiles = (event: DragEvent) =>
 // `done`: the server has it, and the thumbnail stays until the photo is in the list.
 type Upload = { file: File; url: string; done: boolean };
 
-// The product's photos in the order the site shows them: the first one is the main photo. At most five. Photos are
+// The product's photos in the order the site shows them: the first one is the main photo. Photos are
 // reordered by dragging one onto another (pointer events, so it works with a finger too), or with the left and right
 // arrow keys while a photo has the focus; a click that does not drag, or Enter, opens it large. Image files dropped on
 // the strip, or picked with the empty slot, are added.
@@ -164,7 +165,7 @@ export function PhotoStrip({
     );
   }
 
-  const empty = MAX_PHOTOS - shown.length - uploads.length;
+  const hasRoom = shown.length + uploads.length < MAX_PHOTOS;
 
   return (
     <div
@@ -297,22 +298,18 @@ export function PhotoStrip({
             </div>
           </li>
         ))}
-        {Array.from({ length: empty }, (_, slot) => (
-          <li key={`empty-${slot}`} className="min-w-0">
-            {slot === 0 ? (
-              <button
-                type="button"
-                aria-label="Agregar fotos"
-                onClick={() => input.current?.click()}
-                className={`flex aspect-square w-full items-center justify-center rounded-sm border-2 border-dashed border-line bg-white text-muted hover:border-navy hover:text-navy ${focus}`}
-              >
-                <ImagePlus aria-hidden="true" className="size-6" />
-              </button>
-            ) : (
-              <div className="aspect-square rounded-sm border-2 border-dashed border-divider" />
-            )}
+        {hasRoom && (
+          <li className="min-w-0">
+            <button
+              type="button"
+              aria-label="Agregar fotos"
+              onClick={() => input.current?.click()}
+              className={`flex aspect-square w-full items-center justify-center rounded-sm border-2 border-dashed border-line bg-white text-muted hover:border-navy hover:text-navy ${focus}`}
+            >
+              <ImagePlus aria-hidden="true" className="size-6" />
+            </button>
           </li>
-        ))}
+        )}
       </ul>
       {viewing !== null && shown.length > 0 && (
         <PhotoViewer

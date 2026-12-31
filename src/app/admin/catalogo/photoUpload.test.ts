@@ -1,6 +1,7 @@
 import { beforeEach, expect, test, vi } from "vitest";
 
 import { addProductImage } from "./photoActions";
+import { MAX_PHOTOS } from "./photoCount";
 import { resizeToJpeg } from "./photoResize";
 import { uploadPhotos } from "./photoUpload";
 
@@ -32,19 +33,19 @@ test("every image is resized and uploaded in order", async () => {
   expect(vi.mocked(addProductImage).mock.calls[0][0]).toBe("41210");
 });
 
-test("it stops at five photos and says what was left out", async () => {
+test("it stops at the photo limit and says what was left out", async () => {
   const files = [1, 2, 3, 4].map((n) => image(`${n}.png`));
 
-  const result = await uploadPhotos("41210", files, 3);
+  const result = await uploadPhotos("41210", files, MAX_PHOTOS - 2);
 
   expect(addProductImage).toHaveBeenCalledTimes(2);
   expect(result.ok).toBe(true);
   expect(result.message).toContain("Subimos 2 fotos.");
-  expect(result.message).toContain("5 como máximo");
+  expect(result.message).toContain(`${MAX_PHOTOS} como máximo`);
 });
 
-test("with five photos already nothing is sent", async () => {
-  const result = await uploadPhotos("41210", [image("a.png")], 5);
+test("at the photo limit nothing is sent", async () => {
+  const result = await uploadPhotos("41210", [image("a.png")], MAX_PHOTOS);
 
   expect(result.ok).toBe(false);
   expect(addProductImage).not.toHaveBeenCalled();

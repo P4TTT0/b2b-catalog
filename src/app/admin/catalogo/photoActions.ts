@@ -7,16 +7,15 @@ import { getViewer } from "@/auth/viewer";
 
 import type { CatalogResult } from "./actions";
 import { completeOrder } from "./completeOrder";
+import { MAX_PHOTOS, PHOTOS_FULL } from "./photoCount";
 
 const BUCKET = "product-images";
-const MAX_PHOTOS = 5;
 // The bucket takes 1 MiB; the browser aims lower, so this only stops a request that skipped the resize.
 const MAX_IMAGE_BYTES = 1_000_000;
 
 const NOT_ALLOWED = "No tenés permiso para hacer esto.";
 const NOT_FOUND = "No encontramos ese producto.";
 const FAILED = "No pudimos guardar la foto. Probá de nuevo en unos minutos.";
-const FULL = "Este producto ya tiene 5 fotos. Borrá una para agregar otra.";
 const NOT_JPEG = "La foto tiene que ser un JPG.";
 const TOO_BIG = "La foto pesa demasiado.";
 
@@ -76,7 +75,7 @@ export async function addProductImage(
       { length: MAX_PHOTOS },
       (_, index) => index + 1,
     ).find((free) => !used.has(free));
-    if (!position) return { ok: false, message: FULL };
+    if (!position) return { ok: false, message: PHOTOS_FULL };
 
     const path = `${code}/${crypto.randomUUID()}.jpg`;
     const { error: uploadError } = await supabase.storage
