@@ -13,6 +13,7 @@ const mocks = vi.hoisted(() => ({
   product: vi.fn(),
   used: vi.fn(),
   remove: vi.fn(),
+  list: vi.fn(),
   rpc: vi.fn(),
   revalidatePath: vi.fn(),
 }));
@@ -27,7 +28,7 @@ vi.mock("@/auth/sessionClient", () => ({
       }),
     }),
     rpc: mocks.rpc,
-    storage: { from: () => ({ remove: mocks.remove }) },
+    storage: { from: () => ({ remove: mocks.remove, list: mocks.list }) },
   }),
 }));
 
@@ -48,6 +49,7 @@ beforeEach(() => {
   mocks.rpc.mockResolvedValue({ data: [], error: null });
   mocks.remove.mockResolvedValue({ error: null });
   mocks.used.mockResolvedValue({ data: [], error: null });
+  mocks.list.mockResolvedValue({ data: [{ name: "new.jpg" }], error: null });
 });
 
 test("a save sends the photos in order with the new and the deleted ones, and removes the files of the deleted", async () => {
@@ -85,6 +87,19 @@ test("a file of another product is refused", async () => {
   const result = await saveProductPhotos(
     "41210",
     [{ id: "new", path: "50112/x.jpg" }],
+    [],
+  );
+
+  expect(result.ok).toBe(false);
+  expect(mocks.rpc).not.toHaveBeenCalled();
+});
+
+test("a new photo whose file is gone is refused, so no photo shows broken", async () => {
+  mocks.list.mockResolvedValue({ data: [], error: null });
+
+  const result = await saveProductPhotos(
+    "41210",
+    [{ id: "new", path: "41210/new.jpg" }],
     [],
   );
 

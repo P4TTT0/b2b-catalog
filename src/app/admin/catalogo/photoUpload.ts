@@ -16,6 +16,8 @@ export type PhotoToUpload = { id: string; file: File };
 // What the screen follows while a batch goes up: the photos it will send, at once, and what happens to each one.
 // `path` is where the file of a finished one is. A photo the batch never sent, after a failure, fails too.
 export type UploadProgress = {
+  // Nobody waits for the batch any more: the photos still queued are not sent.
+  isStopped: () => boolean;
   onQueued: (photos: PhotoToUpload[]) => void;
   onUploading: (id: string) => void;
   onDone: (id: string, path: string) => void;
@@ -76,7 +78,7 @@ export async function uploadPhotos(
   let failure: string | null = null;
   async function work() {
     for (let next = waiting.shift(); next; next = waiting.shift()) {
-      if (failure) {
+      if (failure || progress?.isStopped()) {
         progress?.onFailed(next.id);
         continue;
       }
@@ -129,7 +131,8 @@ export async function addPhotos(
   const { result, photos } = await uploadPhotos(code, files, currentCount);
   if (photos.length === 0) return result;
   const saved = await settle(() => appendProductPhotos(code, photos));
-  if (saved.ok) return result;
+  // Without an answer the photos may be saved after all: their files stay.
+  if (saved.ok || saved === NETWORK_FAILURE) return saved.ok ? result : saved;
   void settle(async () => {
     await discardPhotoFiles(photos.flatMap(({ path }) => path ?? []));
     return saved;

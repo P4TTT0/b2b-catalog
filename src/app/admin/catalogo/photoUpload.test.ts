@@ -63,6 +63,7 @@ test("five photos go up at once, and each one that ends lets the next one start"
     onQueued: (photos) => {
       queued = photos;
     },
+    isStopped: () => false,
     onUploading: vi.fn(),
     onDone,
     onFailed: vi.fn(),
@@ -173,4 +174,31 @@ test("when the photos of a drop cannot be saved their files are removed", async 
 
   expect(result.ok).toBe(false);
   expect(discardPhotoFiles).toHaveBeenCalledWith(["41210/x.jpg"]);
+});
+
+test("without an answer to the save the files stay: the photos may be saved", async () => {
+  vi.mocked(appendProductPhotos).mockRejectedValue(new Error("offline"));
+
+  const result = await addPhotos("41210", images(1), 0);
+
+  expect(result.ok).toBe(false);
+  expect(discardPhotoFiles).not.toHaveBeenCalled();
+});
+
+test("a batch nobody waits for sends no more photos", async () => {
+  let stopped = false;
+  send.mockImplementation(async () => {
+    stopped = true;
+    return Response.json({ ok: true, path: "41210/x.jpg" });
+  });
+
+  await uploadPhotos("41210", images(12), 0, {
+    isStopped: () => stopped,
+    onQueued: vi.fn(),
+    onUploading: vi.fn(),
+    onDone: vi.fn(),
+    onFailed: vi.fn(),
+  });
+
+  expect(send).toHaveBeenCalledTimes(5);
 });

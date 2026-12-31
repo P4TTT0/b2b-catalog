@@ -20,9 +20,17 @@ type Draft = { order: string[]; removed: string[]; added: DraftPhoto[] };
 
 const EMPTY: Draft = { order: [], removed: [], added: [] };
 
+// A save on its way: the photos it leaves (`key`), the ones the server listed when it was sent (`from`), and whether it
+// already worked. Until the list catches up, the draft is compared with it and not with the list.
+type Sent = { key: string; from: string; landed: boolean };
+
 // The photo changes of a save that failed after the admin moved on, by product code: they come back when the product
-// opens again.
+// opens again. A later save that works clears them.
 const failedDrafts = new Map<string, Draft>();
+
+// The panels open right now, by product code: one that reopened the product before its save failed takes the changes
+// back, if it has none of its own.
+const openDrafts = new Map<string, (failed: Draft) => boolean>();
 
 const keyOf = (photos: ProductImage[]) =>
   photos.map((photo) => photo.id).join();
@@ -30,18 +38,20 @@ const keyOf = (photos: ProductImage[]) =>
 function photosOf(images: ProductImage[], draft: Draft): DraftPhoto[] {
   const listed = new Set(images.map((image) => image.id));
   return orderedBy<DraftPhoto>(
-    [
-      ...images.filter((image) => !draft.removed.includes(image.id)),
-      ...draft.added.filter((photo) => !listed.has(photo.id)),
-    ],
+    [...images, ...draft.added.filter((photo) => !listed.has(photo.id))].filter(
+      (photo) => !draft.removed.includes(photo.id),
+    ),
     draft.order,
   );
 }
 
+const freePreviews = (photos: DraftPhoto[]) =>
+  photos.forEach((photo) => URL.revokeObjectURL(photo.url));
+
 // Best effort: a file left in the bucket is harmless.
-function discard(photos: DraftPhoto[]) {
-  const paths = photos.flatMap((photo) => photo.path ?? []);
-  if (paths.length > 0) discardPhotoFiles(paths).catch(() => {});
+function discardFiles(paths: (string | undefined)[]) {
+  const known = paths.filter((path) => path !== undefined);
+  if (known.length > 0) discardPhotoFiles(known).catch(() => {});
 }
 
 // The photos of a product while its panel is open: adding, deleting and reordering only change the screen until save().
@@ -51,35 +61,55 @@ export function usePhotoDraft(code: string, images: ProductImage[]) {
   const runSave = useSave();
   const [, startTransition] = useTransition();
   const [draft, setDraft] = useState(() => failedDrafts.get(code) ?? EMPTY);
-  // The photos as they were last sent to save: they count as saved unless the save fails.
-  const [sent, setSent] = useState<string | null>(null);
+  const [sent, setSent] = useState<Sent | null>(null);
 
   const photos = photosOf(images, draft);
   const key = keyOf(photos);
-  const saved = key === keyOf(images);
-  // The server has everything: nothing of the draft is left to say.
-  if (saved && draft !== EMPTY) setDraft(EMPTY);
+  const listed = keyOf(images);
+  if (sent) {
+    const caughtUp =
+      listed === sent.key
+        ? sent.landed || listed !== sent.from
+        : sent.landed && listed !== sent.from;
+    if (caughtUp) setSent(null);
+  } else if (key === listed && draft !== EMPTY) {
+    // The server has everything: nothing of the draft is left to say.
+    setDraft(EMPTY);
+  }
   const uploading = photos.some(
     (photo) => photo.upload && photo.upload.status !== "ready",
   );
-  const dirty = !saved && key !== sent;
+  const dirty = key !== (sent?.key ?? listed);
 
   const mounted = useRef(true);
-  const latest = useRef({ draft, dirty });
+  // The photos some save has carried. Their files are never removed from here: that save may still be running, or be
+  // tried again, and a photo without its file is worse than a file without a photo.
+  const carried = useRef(new Set<string>());
+  const latest = useRef({ draft, dirty, sent });
   useEffect(() => {
-    latest.current = { draft, dirty };
+    latest.current = { draft, dirty, sent };
   });
   useEffect(() => {
     mounted.current = true;
     failedDrafts.delete(code);
+    const take = (failed: Draft) => {
+      if (latest.current.draft !== EMPTY || latest.current.sent) return false;
+      setDraft(failed);
+      return true;
+    };
+    openDrafts.set(code, take);
+    const kept = carried.current;
     return () => {
       mounted.current = false;
+      if (openDrafts.get(code) === take) openDrafts.delete(code);
       // Later, because React's strict mode unmounts and mounts again at once.
       setTimeout(() => {
         if (mounted.current || !latest.current.dirty) return;
-        const { added } = latest.current.draft;
-        discard(added);
-        added.forEach((photo) => URL.revokeObjectURL(photo.url));
+        const dropped = latest.current.draft.added.filter(
+          (photo) => !kept.has(photo.id),
+        );
+        discardFiles(dropped.map((photo) => photo.path));
+        freePreviews(dropped);
       });
     };
   }, [code]);
@@ -88,24 +118,22 @@ export function usePhotoDraft(code: string, images: ProductImage[]) {
   const previews = useRef<DraftPhoto[]>([]);
   useEffect(() => {
     const kept = new Set(draft.added.map((photo) => photo.id));
-    for (const photo of previews.current) {
-      if (!kept.has(photo.id)) URL.revokeObjectURL(photo.url);
-    }
+    freePreviews(previews.current.filter((photo) => !kept.has(photo.id)));
     previews.current = draft.added;
   }, [draft.added]);
 
-  const change = (id: string, patch: (photo: DraftPhoto) => DraftPhoto) =>
+  const status = (id: string, next: "uploading" | "ready", path?: string) =>
     setDraft((current) => ({
       ...current,
       added: current.added.map((photo) =>
-        photo.id === id ? patch(photo) : photo,
+        photo.id === id
+          ? {
+              ...photo,
+              path,
+              upload: photo.upload && { ...photo.upload, status: next },
+            }
+          : photo,
       ),
-    }));
-  const status = (id: string, next: "uploading" | "ready", path?: string) =>
-    change(id, (photo) => ({
-      ...photo,
-      path,
-      upload: photo.upload && { ...photo.upload, status: next },
     }));
   const drop = (id: string) =>
     setDraft((current) => ({
@@ -115,6 +143,7 @@ export function usePhotoDraft(code: string, images: ProductImage[]) {
 
   async function add(files: File[]) {
     const { result } = await uploadPhotos(code, files, photos.length, {
+      isStopped: () => !mounted.current,
       onQueued: (queue) => {
         const coming = queue.map(({ id, file }): DraftPhoto => ({
           id,
@@ -129,23 +158,27 @@ export function usePhotoDraft(code: string, images: ProductImage[]) {
       onUploading: (id) => status(id, "uploading"),
       onDone: (id, path) => {
         if (mounted.current) status(id, "ready", path);
-        else discardPhotoFiles([path]).catch(() => {});
+        else discardFiles([path]);
       },
       onFailed: drop,
     });
-    report(result);
+    // What happened to photos the admin already discarded is no news.
+    if (mounted.current) report(result);
   }
 
   function remove(id: string) {
     const added = draft.added.find((photo) => photo.id === id);
-    const listed = images.some((image) => image.id === id);
-    if (added) drop(id);
-    if (listed) {
-      setDraft((current) => ({
-        ...current,
-        removed: [...current.removed, id],
-      }));
-    } else if (added) discard([added]);
+    if (added && !carried.current.has(id)) {
+      drop(id);
+      discardFiles([added.path]);
+      return;
+    }
+    // Also a new photo that a save carried: it may be in the product before the list shows it.
+    setDraft((current) => ({
+      ...current,
+      added: current.added.filter((photo) => photo.id !== id),
+      removed: [...current.removed, id],
+    }));
   }
 
   const reorder = (order: string[]) =>
@@ -155,7 +188,9 @@ export function usePhotoDraft(code: string, images: ProductImage[]) {
   // them unsaved again, here or when the product opens the next time.
   function save(describe: (failure: CatalogResult) => CatalogResult) {
     if (!dirty || uploading) return;
-    setSent(key);
+    const sending: Sent = { key, from: listed, landed: false };
+    setSent(sending);
+    draft.added.forEach((photo) => carried.current.add(photo.id));
     startTransition(async () => {
       const result = await runSave(
         () =>
@@ -166,10 +201,19 @@ export function usePhotoDraft(code: string, images: ProductImage[]) {
           ),
         describe,
       );
-      if (result.ok) return;
-      if (mounted.current) {
-        setSent((current) => (current === key ? null : current));
-      } else failedDrafts.set(code, draft);
+      if (result.ok) {
+        failedDrafts.delete(code);
+        // Only the last save sent decides: a newer one carries everything this one did.
+        setSent((now) =>
+          now === sending ? { ...sending, landed: true } : now,
+        );
+        if (!mounted.current) freePreviews(draft.added);
+        return;
+      }
+      setSent((now) => (now === sending ? null : now));
+      if (!mounted.current && !openDrafts.get(code)?.(draft)) {
+        failedDrafts.set(code, draft);
+      }
     });
   }
 

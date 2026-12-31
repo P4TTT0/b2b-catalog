@@ -27,7 +27,7 @@ export function SideDrawer({
   closeHref: string;
   // Square buttons that sit before the close button.
   actions?: ReactNode;
-  // There are changes to lose: every way of closing asks first.
+  // There are changes to lose: the close button, Escape and a click on the backdrop ask first.
   unsaved?: boolean;
   children?: ReactNode;
 }) {
@@ -145,7 +145,8 @@ function DiscardDialog({
         <Button variant="secondary" onClick={onDiscard}>
           Descartar cambios
         </Button>
-        <Button autoFocus onClick={onKeep}>
+        {/* Closed and not only unmounted, so the focus goes back to where it was. */}
+        <Button autoFocus onClick={() => dialog.current?.close()}>
           Seguir editando
         </Button>
       </div>

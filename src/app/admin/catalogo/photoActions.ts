@@ -14,6 +14,9 @@ const NOT_ALLOWED = "No tenés permiso para hacer esto.";
 const NOT_FOUND = "No encontramos ese producto.";
 const FAILED = "No pudimos guardar las fotos. Probá de nuevo en unos minutos.";
 
+const FILE_GONE =
+  "Se perdió el archivo de una foto nueva. Borrala y volvé a subirla.";
+
 // A photo of the product; `path` only for a new one, whose file is already in the bucket.
 export type PhotoToSave = { id: string; path?: string };
 
@@ -32,6 +35,22 @@ async function removeFiles(supabase: Client, paths: string[]) {
       code: errorCode(error),
     });
   }
+}
+
+// Whether every new photo has its file: one that was discarded meanwhile would show broken on the site.
+async function filesExist(
+  supabase: Client,
+  code: string,
+  photos: PhotoToSave[],
+) {
+  const paths = photos.flatMap((photo) => photo.path ?? []);
+  if (paths.length === 0) return true;
+  const { data, error } = await supabase.storage
+    .from(BUCKET)
+    .list(code, { limit: 1000 });
+  if (error) throw error;
+  const present = new Set(data.map((file) => `${code}/${file.name}`));
+  return paths.every((path) => present.has(path));
 }
 
 async function save(
@@ -60,6 +79,9 @@ async function save(
     // The files of other products are not this one's to take.
     if (photos.some(({ path }) => path && !path.startsWith(`${code}/`))) {
       return { ok: false, message: FAILED };
+    }
+    if (!(await filesExist(supabase, code, photos))) {
+      return { ok: false, message: FILE_GONE };
     }
     const { data: files, error } = await supabase.rpc("save_product_images", {
       p_product_id: product.id,
