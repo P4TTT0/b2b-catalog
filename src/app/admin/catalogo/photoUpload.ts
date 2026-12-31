@@ -1,60 +1,141 @@
 import type { ClientActionResult } from "../actions";
-import { addProductImage } from "./photoActions";
+import {
+  appendProductPhotos,
+  discardPhotoFiles,
+  type PhotoToSave,
+} from "./photoActions";
 import { MAX_PHOTOS, photoCount, PHOTOS_FULL } from "./photoCount";
 import { isAcceptedImage, resizeToJpeg } from "./photoResize";
+import { NETWORK_FAILURE, settle } from "./settle";
+import type { StageResult } from "./stagePhoto";
 
-// Uploads the image files dropped or picked for a product, one after the other (each takes the next free position).
-// It stops at the photo limit and says so. One result for the whole batch, for a single notice.
+const PARALLEL = 5;
+
+export type PhotoToUpload = { id: string; file: File };
+
+// What the screen follows while a batch goes up: the photos it will send, at once, and what happens to each one.
+// `path` is where the file of a finished one is. A photo the batch never sent, after a failure, fails too.
+export type UploadProgress = {
+  // Nobody waits for the batch any more: the photos still queued are not sent.
+  isStopped: () => boolean;
+  onQueued: (photos: PhotoToUpload[]) => void;
+  onUploading: (id: string) => void;
+  onDone: (id: string, path: string) => void;
+  onFailed: (id: string) => void;
+};
+
+async function send(
+  code: string,
+  file: File,
+): Promise<StageResult | { ok: false; message: string }> {
+  const data = new FormData();
+  data.set("code", code);
+  try {
+    data.set("file", await resizeToJpeg(file), "photo.jpg");
+  } catch {
+    return { ok: false, message: `No pudimos leer la foto ${file.name}.` };
+  }
+  try {
+    const response = await fetch("/admin/catalogo/fotos", {
+      method: "POST",
+      body: data,
+    });
+    // An error page instead of an answer counts as not reaching the server.
+    if (response.ok) return await response.json();
+  } catch {
+    // No connection.
+  }
+  return { ok: false, message: NETWORK_FAILURE.message };
+}
+
+// Uploads the files of the images dropped or picked for a product, a few at a time, without adding them to it. It stops
+// at the photo limit and says so. A failure lets the ones on their way finish and sends no more. One result for the
+// whole batch, for a single notice, and the photos that went up, in the order they were picked.
 export async function uploadPhotos(
   code: string,
   files: File[],
   currentCount: number,
-  // Called with each file once it is done, and whether it went up.
-  onFileDone?: (file: File, uploaded: boolean) => void,
-): Promise<ClientActionResult> {
+  progress?: UploadProgress,
+): Promise<{ result: ClientActionResult; photos: PhotoToSave[] }> {
+  const refused = (message: string) => ({
+    result: { ok: false, message },
+    photos: [],
+  });
   const images = files.filter(isAcceptedImage);
   if (images.length === 0) {
-    return { ok: false, message: "Elegí fotos en formato JPG, PNG o WebP." };
+    return refused("Elegí fotos en formato JPG, PNG o WebP.");
   }
   const free = MAX_PHOTOS - currentCount;
-  if (free <= 0) {
-    return { ok: false, message: PHOTOS_FULL };
-  }
+  if (free <= 0) return refused(PHOTOS_FULL);
 
-  let added = 0;
+  const queue = images
+    .slice(0, free)
+    .map((file) => ({ id: crypto.randomUUID(), file }));
+  progress?.onQueued(queue);
+
+  const paths = new Map<string, string>();
+  const waiting = [...queue];
   let failure: string | null = null;
-  for (const file of images.slice(0, free)) {
-    let uploaded = false;
-    try {
-      const data = new FormData();
-      data.set("file", await resizeToJpeg(file), "photo.jpg");
-      const result = await addProductImage(code, data);
-      if (!result.ok) {
-        failure = result.message;
-        break;
+  async function work() {
+    for (let next = waiting.shift(); next; next = waiting.shift()) {
+      if (failure || progress?.isStopped()) {
+        progress?.onFailed(next.id);
+        continue;
       }
-      added++;
-      uploaded = true;
-    } catch {
-      failure = `No pudimos leer la foto ${file.name}.`;
-      break;
-    } finally {
-      onFileDone?.(file, uploaded);
+      progress?.onUploading(next.id);
+      const answer = await send(code, next.file);
+      if (answer.ok) {
+        paths.set(next.id, answer.path);
+        progress?.onDone(next.id, answer.path);
+      } else {
+        failure ??= answer.message;
+        progress?.onFailed(next.id);
+      }
     }
   }
+  await Promise.all(Array.from({ length: PARALLEL }, work));
 
-  const skipped = images.length > free;
+  const photos = queue.flatMap(({ id }) => {
+    const path = paths.get(id);
+    return path ? [{ id, path }] : [];
+  });
+  const uploaded = `Subimos ${photoCount(photos.length)}.`;
   if (failure) {
     return {
-      ok: false,
-      message: added > 0 ? `Subimos ${photoCount(added)}. ${failure}` : failure,
+      result: {
+        ok: false,
+        message: photos.length > 0 ? `${uploaded} ${failure}` : failure,
+      },
+      photos,
     };
   }
+  const skipped = images.length > free;
   return {
-    ok: true,
-    ...(skipped && { warning: true }),
-    message: skipped
-      ? `Subimos ${photoCount(added)}. Son ${MAX_PHOTOS} como máximo: las demás quedaron afuera.`
-      : `Subimos ${photoCount(added)}.`,
+    result: {
+      ok: true,
+      ...(skipped && { warning: true }),
+      message: skipped
+        ? `${uploaded} Son ${MAX_PHOTOS} como máximo: las demás quedaron afuera.`
+        : uploaded,
+    },
+    photos,
   };
+}
+
+// Uploads and saves at once: for a drop on a row of the table, which has no Guardar.
+export async function addPhotos(
+  code: string,
+  files: File[],
+  currentCount: number,
+): Promise<ClientActionResult> {
+  const { result, photos } = await uploadPhotos(code, files, currentCount);
+  if (photos.length === 0) return result;
+  const saved = await settle(() => appendProductPhotos(code, photos));
+  // Without an answer the photos may be saved after all: their files stay.
+  if (saved.ok || saved === NETWORK_FAILURE) return saved.ok ? result : saved;
+  void settle(async () => {
+    await discardPhotoFiles(photos.flatMap(({ path }) => path ?? []));
+    return saved;
+  });
+  return saved;
 }

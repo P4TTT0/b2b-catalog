@@ -6,167 +6,156 @@ import { createSessionClient } from "@/auth/sessionClient";
 import { getViewer } from "@/auth/viewer";
 
 import type { CatalogResult } from "./actions";
-import { completeOrder } from "./completeOrder";
-import { MAX_PHOTOS, PHOTOS_FULL } from "./photoCount";
+import { PHOTOS_FULL } from "./photoCount";
 
 const BUCKET = "product-images";
-// The bucket takes 1 MiB; the browser aims lower, so this only stops a request that skipped the resize.
-const MAX_IMAGE_BYTES = 1_000_000;
 
 const NOT_ALLOWED = "No tenés permiso para hacer esto.";
 const NOT_FOUND = "No encontramos ese producto.";
-const FAILED = "No pudimos guardar la foto. Probá de nuevo en unos minutos.";
-const NOT_JPEG = "La foto tiene que ser un JPG.";
-const TOO_BIG = "La foto pesa demasiado.";
+const FAILED = "No pudimos guardar las fotos. Probá de nuevo en unos minutos.";
+
+const FILE_GONE =
+  "Se perdió el archivo de una foto nueva. Borrala y volvé a subirla.";
+
+// A photo of the product; `path` only for a new one, whose file is already in the bucket.
+export type PhotoToSave = { id: string; path?: string };
+
+type Client = Awaited<ReturnType<typeof createSessionClient>>;
 
 function errorCode(error: unknown) {
   return (error as { code?: string }).code;
 }
 
-function refresh() {
-  revalidatePath("/admin/catalogo", "layout");
-}
-
-async function productId(
-  supabase: Awaited<ReturnType<typeof createSessionClient>>,
-  code: string,
-) {
-  const { data, error } = await supabase
-    .from("products")
-    .select("id")
-    .eq("code", code)
-    .maybeSingle<{ id: string }>();
-  if (error) throw error;
-  return data?.id ?? null;
-}
-
-// Adds one photo, already resized by the browser, in the lowest free position. The file goes up first and the row
-// after it; if the row fails the file is removed, so no object is left without a row.
-export async function addProductImage(
-  code: string,
-  formData: FormData,
-): Promise<CatalogResult> {
-  const viewer = await getViewer();
-  if (viewer.kind !== "admin") return { ok: false, message: NOT_ALLOWED };
-  if (typeof code !== "string" || !code) {
-    return { ok: false, message: NOT_FOUND };
-  }
-  const file = formData.get("file");
-  if (!(file instanceof File) || file.type !== "image/jpeg") {
-    return { ok: false, message: NOT_JPEG };
-  }
-  if (file.size === 0 || file.size > MAX_IMAGE_BYTES) {
-    return { ok: false, message: TOO_BIG };
-  }
-
-  let uploaded: string | null = null;
-  const supabase = await createSessionClient();
-  try {
-    const id = await productId(supabase, code);
-    if (!id) return { ok: false, message: NOT_FOUND };
-
-    const { data: taken, error: listError } = await supabase
-      .from("product_images")
-      .select("position")
-      .eq("product_id", id);
-    if (listError) throw listError;
-    const used = new Set(taken.map((image) => image.position));
-    const position = Array.from(
-      { length: MAX_PHOTOS },
-      (_, index) => index + 1,
-    ).find((free) => !used.has(free));
-    if (!position) return { ok: false, message: PHOTOS_FULL };
-
-    const path = `${code}/${crypto.randomUUID()}.jpg`;
-    const { error: uploadError } = await supabase.storage
-      .from(BUCKET)
-      .upload(path, file, { contentType: "image/jpeg" });
-    if (uploadError) throw uploadError;
-    uploaded = path;
-
-    const { error: insertError } = await supabase
-      .from("product_images")
-      .insert({ product_id: id, path, position });
-    if (insertError) throw insertError;
-
-    refresh();
-    return { ok: true, message: "Subimos la foto." };
-  } catch (error) {
-    console.error("Could not add the photo", { code: errorCode(error) });
-    if (uploaded) await supabase.storage.from(BUCKET).remove([uploaded]);
-    return { ok: false, message: FAILED };
-  }
-}
-
-// Deletes the row first, then the file: a file left behind is harmless, a row without its file is a broken photo.
-export async function deleteProductImage(id: string): Promise<CatalogResult> {
-  const viewer = await getViewer();
-  if (viewer.kind !== "admin") return { ok: false, message: NOT_ALLOWED };
-  if (typeof id !== "string" || !id) {
-    return { ok: false, message: NOT_FOUND };
-  }
-
-  try {
-    const supabase = await createSessionClient();
-    const { data, error } = await supabase
-      .from("product_images")
-      .delete()
-      .eq("id", id)
-      .select("path");
-    if (error) throw error;
-    if (data.length === 0) return { ok: false, message: NOT_FOUND };
-
-    const { error: removeError } = await supabase.storage
-      .from(BUCKET)
-      .remove([data[0].path]);
-    if (removeError) {
-      console.error("Could not remove the photo file", {
-        code: errorCode(removeError),
-      });
-    }
-    refresh();
-    return { ok: true, message: "Borramos la foto." };
-  } catch (error) {
-    console.error("Could not delete the photo", { code: errorCode(error) });
-    return { ok: false, message: FAILED };
-  }
-}
-
-// Sets the order of the photos of a product: the ids in the order they should show, the first one is the main photo.
-export async function reorderProductImages(
-  code: string,
-  ids: string[],
-): Promise<CatalogResult> {
-  const viewer = await getViewer();
-  if (viewer.kind !== "admin") return { ok: false, message: NOT_ALLOWED };
-  if (typeof code !== "string" || !code || !Array.isArray(ids)) {
-    return { ok: false, message: NOT_FOUND };
-  }
-
-  try {
-    const supabase = await createSessionClient();
-    const id = await productId(supabase, code);
-    if (!id) return { ok: false, message: NOT_FOUND };
-
-    // The panel does not wait for an upload to finish before it lets the admin reorder: photos that arrived since
-    // the list was made go last, and the ones that are gone are dropped.
-    const { data: current, error: readError } = await supabase
-      .from("product_images")
-      .select("id, position")
-      .eq("product_id", id);
-    if (readError) throw readError;
-    const { error } = await supabase.rpc("set_product_image_order", {
-      p_product_id: id,
-      p_image_ids: completeOrder(ids, current),
+// A file left behind is harmless, so a failure is only logged.
+async function removeFiles(supabase: Client, paths: string[]) {
+  if (paths.length === 0) return;
+  const { error } = await supabase.storage.from(BUCKET).remove(paths);
+  if (error) {
+    console.error("Could not remove the photo files", {
+      code: errorCode(error),
     });
-    if (error) throw error;
-    refresh();
-    return { ok: true, message: "Cambiamos el orden de las fotos." };
-  } catch (error) {
-    console.error("Could not reorder the photos", { code: errorCode(error) });
-    return {
-      ok: false,
-      message: "Las fotos cambiaron. Recargá la página y probá de nuevo.",
-    };
   }
+}
+
+// Whether every new photo has its file: one that was discarded meanwhile would show broken on the site.
+async function filesExist(
+  supabase: Client,
+  code: string,
+  photos: PhotoToSave[],
+) {
+  const paths = photos.flatMap((photo) => photo.path ?? []);
+  if (paths.length === 0) return true;
+  const { data, error } = await supabase.storage
+    .from(BUCKET)
+    .list(code, { limit: 1000 });
+  if (error) throw error;
+  const present = new Set(data.map((file) => `${code}/${file.name}`));
+  return paths.every((path) => present.has(path));
+}
+
+async function save(
+  code: string,
+  arrange: (current: string[]) => PhotoToSave[],
+  removed: string[],
+): Promise<CatalogResult> {
+  try {
+    const supabase = await createSessionClient();
+    const { data: product, error: readError } = await supabase
+      .from("products")
+      .select("id, product_images(id, position)")
+      .eq("code", code)
+      .maybeSingle<{
+        id: string;
+        product_images: { id: string; position: number }[];
+      }>();
+    if (readError) throw readError;
+    if (!product) return { ok: false, message: NOT_FOUND };
+
+    const photos = arrange(
+      product.product_images
+        .sort((a, b) => a.position - b.position)
+        .map((image) => image.id),
+    );
+    // The files of other products are not this one's to take.
+    if (photos.some(({ path }) => path && !path.startsWith(`${code}/`))) {
+      return { ok: false, message: FAILED };
+    }
+    if (!(await filesExist(supabase, code, photos))) {
+      return { ok: false, message: FILE_GONE };
+    }
+    const { data: files, error } = await supabase.rpc("save_product_images", {
+      p_product_id: product.id,
+      p_ids: photos.map((photo) => photo.id),
+      p_paths: photos.map((photo) => photo.path ?? null),
+      p_removed: removed,
+    });
+    // The check on the position: the product would have more photos than it can.
+    if (error?.code === "23514") return { ok: false, message: PHOTOS_FULL };
+    if (error) throw error;
+
+    // The rows go first: a row without its file is a broken photo.
+    await removeFiles(supabase, files as string[]);
+    revalidatePath("/admin/catalogo", "layout");
+    return { ok: true, message: "Guardamos las fotos." };
+  } catch (error) {
+    console.error("Could not save the photos", { code: errorCode(error) });
+    return { ok: false, message: FAILED };
+  }
+}
+
+// Saves the photos as the panel shows them: the first one is the main photo.
+export async function saveProductPhotos(
+  code: string,
+  photos: PhotoToSave[],
+  removed: string[],
+): Promise<CatalogResult> {
+  const viewer = await getViewer();
+  if (viewer.kind !== "admin") return { ok: false, message: NOT_ALLOWED };
+  if (
+    typeof code !== "string" ||
+    !Array.isArray(photos) ||
+    !Array.isArray(removed)
+  ) {
+    return { ok: false, message: NOT_FOUND };
+  }
+  return save(code, () => photos, removed);
+}
+
+// Adds new photos after the ones the product has.
+export async function appendProductPhotos(
+  code: string,
+  photos: PhotoToSave[],
+): Promise<CatalogResult> {
+  const viewer = await getViewer();
+  if (viewer.kind !== "admin") return { ok: false, message: NOT_ALLOWED };
+  if (typeof code !== "string" || !Array.isArray(photos)) {
+    return { ok: false, message: NOT_FOUND };
+  }
+  return save(
+    code,
+    (current) => [...current.map((id) => ({ id })), ...photos],
+    [],
+  );
+}
+
+// Removes the files of photos that were uploaded and never saved. A file some product uses stays.
+export async function discardPhotoFiles(paths: string[]): Promise<void> {
+  const viewer = await getViewer();
+  if (viewer.kind !== "admin" || !Array.isArray(paths)) return;
+  const supabase = await createSessionClient();
+  const { data, error } = await supabase
+    .from("product_images")
+    .select("path")
+    .in("path", paths);
+  if (error) {
+    console.error("Could not check the photo files", {
+      code: errorCode(error),
+    });
+    return;
+  }
+  const used = new Set(data.map((image) => image.path));
+  await removeFiles(
+    supabase,
+    paths.filter((path) => !used.has(path)),
+  );
 }

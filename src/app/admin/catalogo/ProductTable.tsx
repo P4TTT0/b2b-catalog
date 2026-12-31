@@ -35,7 +35,7 @@ import {
 } from "./categorias/categoryChoices";
 import { PhotoViewer } from "./PhotoViewer";
 import { photoCount } from "./photoCount";
-import { uploadPhotos } from "./photoUpload";
+import { addPhotos } from "./photoUpload";
 import { useReport, useSave } from "./useSave";
 
 const focus = "focus-ring";
@@ -80,7 +80,7 @@ function Photos({ row }: { row: AdminProductRow }) {
   async function drop(files: File[]) {
     setUploading(true);
     try {
-      report(await uploadPhotos(row.code, files, count));
+      report(await addPhotos(row.code, files, count));
     } finally {
       setUploading(false);
     }

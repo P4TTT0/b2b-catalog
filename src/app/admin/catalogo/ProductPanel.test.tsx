@@ -5,6 +5,8 @@ import { ActionHintProvider } from "@/ui/ActionHint";
 
 import { markReviewed, saveProduct } from "./actions";
 import type { AdminProductDetail } from "./adminProducts";
+import { discardPhotoFiles, saveProductPhotos } from "./photoActions";
+import { uploadPhotos, type UploadProgress } from "./photoUpload";
 import { ProductPanel } from "./ProductPanel";
 import { ResultToaster } from "@/ui/ResultToast";
 
@@ -13,8 +15,8 @@ const replace = vi.fn();
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push, replace }) }));
 vi.mock("./actions", () => ({ saveProduct: vi.fn(), markReviewed: vi.fn() }));
 vi.mock("./photoActions", () => ({
-  deleteProductImage: vi.fn(),
-  reorderProductImages: vi.fn(),
+  saveProductPhotos: vi.fn(),
+  discardPhotoFiles: vi.fn(async () => {}),
 }));
 vi.mock("./photoUpload", () => ({ uploadPhotos: vi.fn() }));
 
@@ -105,6 +107,9 @@ beforeEach(() => {
   replace.mockReset();
   vi.mocked(saveProduct).mockReset();
   vi.mocked(markReviewed).mockReset();
+  vi.mocked(saveProductPhotos).mockReset();
+  vi.mocked(saveProductPhotos).mockResolvedValue({ ok: true, message: "" });
+  vi.mocked(discardPhotoFiles).mockClear();
 });
 
 test("it opens as a modal drawer with the code and the shown name", () => {
@@ -717,4 +722,115 @@ test("a change from the server that lands while a save is running reaches the fo
   ).toBe("true");
   expect(field("Nombre en la web").value).toBe("Nuevo");
   expect(save().hasAttribute("disabled")).toBe(true);
+});
+
+const twoPhotos = {
+  images: ["a", "b"].map((id) => ({ id, url: `http://127.0.0.1/${id}.jpg` })),
+};
+
+// Picks one file and leaves its upload in the hands of the test.
+async function pickPhoto() {
+  let progress: UploadProgress | undefined;
+  vi.mocked(uploadPhotos).mockImplementation(async (_c, files, _n, follow) => {
+    progress = follow;
+    follow?.onQueued([{ id: "new", file: files[0] }]);
+    return { result: { ok: true, message: "" }, photos: [] };
+  });
+  URL.createObjectURL = vi.fn(() => "blob:new");
+  URL.revokeObjectURL = vi.fn();
+  await act(async () =>
+    fireEvent.change(document.querySelector('input[type="file"]')!, {
+      target: { files: [new File(["x"], "a.png", { type: "image/png" })] },
+    }),
+  );
+  return progress!;
+}
+
+test("photo changes wait for Guardar, which saves them together", async () => {
+  renderPanel(twoPhotos);
+  expect(save().hasAttribute("disabled")).toBe(true);
+
+  await submit("Borrar la foto 1");
+  const progress = await pickPhoto();
+  // Not until the file is up.
+  expect(save().hasAttribute("disabled")).toBe(true);
+  await act(async () => progress.onDone("new", "41210/new.jpg"));
+  expect(saveProductPhotos).not.toHaveBeenCalled();
+
+  await submit("Guardar");
+
+  expect(saveProductPhotos).toHaveBeenCalledWith(
+    "41210",
+    [{ id: "b" }, { id: "new", path: "41210/new.jpg" }],
+    ["a"],
+  );
+  expect(saveProduct).not.toHaveBeenCalled();
+  expect(save().hasAttribute("disabled")).toBe(true);
+});
+
+test("photos that could not be saved are unsaved again", async () => {
+  vi.mocked(saveProductPhotos).mockResolvedValue({
+    ok: false,
+    message: "No pudimos guardar las fotos.",
+  });
+  renderPanel(twoPhotos);
+
+  await submit("Borrar la foto 1");
+  await submit("Guardar");
+
+  await screen.findByText("No pudimos guardar las fotos.");
+  expect(save().hasAttribute("disabled")).toBe(false);
+  expect(screen.queryByRole("button", { name: "Borrar la foto 2" })).toBeNull();
+});
+
+test("closing with unsaved changes asks first, and Seguir editando keeps them", async () => {
+  renderPanel(twoPhotos);
+  await submit("Borrar la foto 1");
+
+  await submit("Cerrar");
+  screen.getByRole("alertdialog", { name: "Tenés cambios sin guardar" });
+  expect(replace).not.toHaveBeenCalled();
+  await submit("Seguir editando");
+
+  expect(screen.queryByRole("alertdialog")).toBeNull();
+  expect(replace).not.toHaveBeenCalled();
+  expect(save().hasAttribute("disabled")).toBe(false);
+});
+
+test("Descartar cambios closes, saves nothing and removes the files already up", async () => {
+  const { unmount } = renderPanel(twoPhotos);
+  const progress = await pickPhoto();
+  await act(async () => progress.onDone("new", "41210/new.jpg"));
+
+  await submit("Cerrar");
+  await submit("Descartar cambios");
+  expect(replace).toHaveBeenCalledWith("/admin/catalogo", { scroll: false });
+  unmount();
+
+  await vi.waitFor(() =>
+    expect(discardPhotoFiles).toHaveBeenCalledWith(["41210/new.jpg"]),
+  );
+  expect(saveProductPhotos).not.toHaveBeenCalled();
+});
+
+test("the browser cannot close the drawer over unsaved changes either", async () => {
+  renderPanel();
+  fireEvent.change(field("Nombre en la web"), { target: { value: "Otro" } });
+  const drawer = screen.getByRole("dialog") as HTMLDialogElement;
+
+  await act(async () => drawer.close());
+
+  expect(drawer.open).toBe(true);
+  screen.getByRole("alertdialog");
+  expect(replace).not.toHaveBeenCalled();
+});
+
+test("the notices show inside the drawer, over it", async () => {
+  vi.mocked(markReviewed).mockResolvedValue({ ok: false, message: "Falló." });
+  renderPanel({ previousName: "ANTES" });
+
+  await submit("Ya lo revisé");
+
+  const notice = await screen.findByText("Falló.");
+  expect(screen.getByRole("dialog").contains(notice)).toBe(true);
 });

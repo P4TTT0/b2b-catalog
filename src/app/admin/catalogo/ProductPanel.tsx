@@ -25,7 +25,7 @@ import { HelpTip } from "@/ui/HelpTip";
 import { TextField } from "@/ui/TextField";
 
 import { AmountField } from "../configuracion/AmountField";
-import { markReviewed, saveProduct } from "./actions";
+import { markReviewed, saveProduct, type CatalogResult } from "./actions";
 import type { AdminProductDetail } from "./adminProducts";
 import { CategoryPicker } from "./CategoryPicker";
 import {
@@ -35,6 +35,7 @@ import {
 import { SideDrawer } from "./SideDrawer";
 import { PhotoStrip } from "./PhotoStrip";
 import { VariantsEditor } from "./VariantsEditor";
+import { usePhotoDraft } from "./usePhotoDraft";
 import { useSave } from "./useSave";
 import {
   minQuantityError,
@@ -302,6 +303,7 @@ function ProductForm({
 }) {
   const router = useRouter();
   const save = useSave();
+  const photos = usePhotoDraft(product.code, product.images);
   const [, startTransition] = useTransition();
   const descriptionId = useId();
   const serverValues = initialValues(product);
@@ -371,13 +373,24 @@ function ProductForm({
   }
 
   const dirty = !sameValues(values, baseline);
-  useEffect(() => onDirtyChange(dirty), [dirty, onDirtyChange]);
+  const unsaved = dirty || photos.dirty;
+  useEffect(() => onDirtyChange(unsaved), [unsaved, onDirtyChange]);
+
+  const describeFailure = (failure: CatalogResult): CatalogResult =>
+    mounted.current
+      ? failure
+      : {
+          ok: false,
+          message: `No pudimos guardar el producto ${product.code}. Volvé a abrirlo: tus cambios siguen en el formulario.`,
+        };
 
   // The save runs in the background: the form is clean at once and "Guardar y seguir" moves on without waiting. A failure
   // brings the edits back, in this form or, when the admin already moved on, the next time the product opens.
   function submit(intent: "save" | "next") {
     const go = intent === "next" && nextHref;
+    if (photos.uploading) return;
     if (!dirty) {
+      photos.save(describeFailure);
       if (go) router.push(nextHref, { scroll: false });
       return;
     }
@@ -398,6 +411,7 @@ function ProductForm({
       return;
     }
     setErrors({});
+    photos.save(describeFailure);
     setBaseline(sent);
     setInflight((count) => count + 1);
 
@@ -411,16 +425,7 @@ function ProductForm({
     if (go) router.push(nextHref, { scroll: false });
 
     startTransition(async () => {
-      const result = await save(
-        () => saveProduct(data),
-        (failure) =>
-          mounted.current
-            ? failure
-            : {
-                ok: false,
-                message: `No pudimos guardar el producto ${product.code}. Volvé a abrirlo: tus cambios siguen en el formulario.`,
-              },
-      );
+      const result = await save(() => saveProduct(data), describeFailure);
       setInflight((count) => count - 1);
       if (result.ok) {
         confirmed.current = sent;
@@ -470,7 +475,12 @@ function ProductForm({
         {product.previousName && <ReviewBanner product={product} />}
 
         <Section title="Fotos">
-          <PhotoStrip code={product.code} images={product.images} />
+          <PhotoStrip
+            photos={photos.photos}
+            onAdd={(files) => void photos.add(files)}
+            onRemove={photos.remove}
+            onReorder={photos.reorder}
+          />
         </Section>
 
         <Section title="Cómo se ve">
@@ -712,13 +722,13 @@ function ProductForm({
         <Button
           type="submit"
           variant="secondary"
-          disabled={!dirty || Boolean(minError)}
+          disabled={!unsaved || photos.uploading || Boolean(minError)}
         >
           Guardar
         </Button>
         {nextHref && (
           <Button
-            disabled={Boolean(minError)}
+            disabled={photos.uploading || Boolean(minError)}
             onClick={() => submit("next")}
             className="gap-2"
           >
@@ -806,8 +816,17 @@ export function ProductPanel({
   const { previousHref, nextHref } =
     useNeighbours(product.code, neighbours) ?? {};
 
+  // Reloading or leaving the site: the browser asks with its own words.
+  useEffect(() => {
+    if (!dirty) return;
+    const ask = (event: BeforeUnloadEvent) => event.preventDefault();
+    window.addEventListener("beforeunload", ask);
+    return () => window.removeEventListener("beforeunload", ask);
+  }, [dirty]);
+
   return (
     <SideDrawer
+      unsaved={dirty}
       meta={`Código ${product.code}`}
       title={product.displayName ?? product.originalName}
       closeHref={closeHref}

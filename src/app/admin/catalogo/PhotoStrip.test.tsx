@@ -3,27 +3,28 @@ import { beforeAll, beforeEach, expect, test, vi } from "vitest";
 
 import { ActionHintProvider } from "@/ui/ActionHint";
 
-import { deleteProductImage, reorderProductImages } from "./photoActions";
 import { MAX_PHOTOS } from "./photoCount";
 import { PhotoStrip } from "./PhotoStrip";
-import { uploadPhotos } from "./photoUpload";
-
-vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn() }) }));
-vi.mock("./photoActions", () => ({
-  deleteProductImage: vi.fn(),
-  reorderProductImages: vi.fn(),
-}));
-vi.mock("./photoUpload", () => ({ uploadPhotos: vi.fn() }));
+import type { DraftPhoto } from "./usePhotoDraft";
 
 const images = ["a", "b", "c"].map((id) => ({
   id,
   url: `http://127.0.0.1/${id}.jpg`,
 }));
 
-const renderStrip = (list = images) =>
+const onAdd = vi.fn();
+const onRemove = vi.fn();
+const onReorder = vi.fn();
+
+const renderStrip = (photos: DraftPhoto[] = images) =>
   render(
     <ActionHintProvider>
-      <PhotoStrip code="41210" images={list} />
+      <PhotoStrip
+        photos={photos}
+        onAdd={onAdd}
+        onRemove={onRemove}
+        onReorder={onReorder}
+      />
     </ActionHintProvider>,
   );
 
@@ -38,13 +39,7 @@ beforeAll(() => {
   };
 });
 
-beforeEach(() => {
-  vi.mocked(deleteProductImage).mockReset();
-  vi.mocked(reorderProductImages).mockReset();
-  vi.mocked(uploadPhotos).mockReset();
-  vi.mocked(reorderProductImages).mockResolvedValue({ ok: true, message: "" });
-  vi.mocked(deleteProductImage).mockResolvedValue({ ok: true, message: "" });
-});
+beforeEach(() => vi.clearAllMocks());
 
 test("the first photo is the main one and one slot offers to add", () => {
   renderStrip();
@@ -65,7 +60,7 @@ test("there are no arrow buttons: the photos move with the keyboard", async () =
 
   await act(async () => fireEvent.keyDown(photo(2), { key: "ArrowLeft" }));
 
-  expect(reorderProductImages).toHaveBeenCalledWith("41210", ["b", "a", "c"]);
+  expect(onReorder).toHaveBeenCalledWith(["b", "a", "c"]);
   expect(screen.getByRole("status").textContent).toBe("Movido a la posición 1");
 });
 
@@ -75,7 +70,7 @@ test("the right arrow moves a photo later and the strip explains the keys", asyn
   expect(photo(1).getAttribute("aria-describedby")).toBeTruthy();
   await act(async () => fireEvent.keyDown(photo(1), { key: "ArrowRight" }));
 
-  expect(reorderProductImages).toHaveBeenCalledWith("41210", ["b", "a", "c"]);
+  expect(onReorder).toHaveBeenCalledWith(["b", "a", "c"]);
 });
 
 test("the first photo cannot move left and the last cannot move right", async () => {
@@ -86,114 +81,8 @@ test("the first photo cannot move left and the last cannot move right", async ()
     fireEvent.keyDown(photo(3), { key: "ArrowRight" });
   });
 
-  expect(reorderProductImages).not.toHaveBeenCalled();
+  expect(onReorder).not.toHaveBeenCalled();
   expect(screen.getByRole("status").textContent).toBe("");
-});
-
-test("deleting is one click and the photo goes at once", async () => {
-  let finish: () => void = () => {};
-  vi.mocked(deleteProductImage).mockReturnValue(
-    new Promise((resolve) => {
-      finish = () => resolve({ ok: true, message: "" });
-    }),
-  );
-  renderStrip();
-
-  await act(async () =>
-    fireEvent.click(screen.getByRole("button", { name: "Borrar la foto 2" })),
-  );
-
-  expect(deleteProductImage).toHaveBeenCalledWith("b");
-  expect(screen.queryByRole("listitem", { name: "Foto 3 de 3" })).toBeNull();
-  await act(async () => finish());
-});
-
-test("picked files are uploaded with the current photo count", async () => {
-  vi.mocked(uploadPhotos).mockResolvedValue({
-    ok: true,
-    message: "Subimos 1 foto.",
-  });
-  const { container } = renderStrip();
-  const file = new File(["x"], "a.png", { type: "image/png" });
-
-  await act(async () =>
-    fireEvent.change(container.querySelector('input[type="file"]')!, {
-      target: { files: [file] },
-    }),
-  );
-
-  expect(uploadPhotos).toHaveBeenCalledWith(
-    "41210",
-    [file],
-    3,
-    expect.any(Function),
-  );
-  screen.getByRole("group");
-});
-
-test("a photo being uploaded shows as pending and nothing else waits for it", async () => {
-  let finish: () => void = () => {};
-  vi.mocked(uploadPhotos).mockImplementation(
-    (_code, files, _count, onFileDone) =>
-      new Promise((resolve) => {
-        finish = () => {
-          onFileDone?.(files[0], true);
-          resolve({ ok: true, message: "" });
-        };
-      }),
-  );
-  URL.createObjectURL = vi.fn(() => "blob:photo");
-  URL.revokeObjectURL = vi.fn();
-  const { container, rerender } = renderStrip();
-  const file = new File(["x"], "nueva.png", { type: "image/png" });
-
-  await act(async () =>
-    fireEvent.change(container.querySelector('input[type="file"]')!, {
-      target: { files: [file] },
-    }),
-  );
-
-  screen.getByRole("img", { name: "Subiendo nueva.png" });
-  // Reordering and deleting stay available meanwhile.
-  await act(async () => fireEvent.keyDown(photo(2), { key: "ArrowLeft" }));
-  expect(reorderProductImages).toHaveBeenCalledWith("41210", ["b", "a", "c"]);
-  expect(
-    screen
-      .getByRole("button", { name: "Borrar la foto 1" })
-      .hasAttribute("disabled"),
-  ).toBe(false);
-
-  // The server has the photo, but the list does not show it yet: the thumbnail stays, with no empty slot in between.
-  await act(async () => finish());
-  screen.getByRole("img", { name: "Subiendo nueva.png" });
-  expect(URL.revokeObjectURL).not.toHaveBeenCalled();
-
-  rerender(
-    <ActionHintProvider>
-      <PhotoStrip
-        code="41210"
-        images={[...images, { id: "d", url: "http://127.0.0.1/d.jpg" }]}
-      />
-    </ActionHintProvider>,
-  );
-  expect(screen.queryByRole("img", { name: /Subiendo/ })).toBeNull();
-  expect(URL.revokeObjectURL).toHaveBeenCalledWith("blob:photo");
-});
-
-test("leaving while a photo uploads frees its preview", async () => {
-  vi.mocked(uploadPhotos).mockReturnValue(new Promise(() => {}));
-  URL.createObjectURL = vi.fn(() => "blob:gone");
-  URL.revokeObjectURL = vi.fn();
-  const { container, unmount } = renderStrip();
-
-  await act(async () =>
-    fireEvent.change(container.querySelector('input[type="file"]')!, {
-      target: { files: [new File(["x"], "a.png", { type: "image/png" })] },
-    }),
-  );
-  unmount();
-
-  expect(URL.revokeObjectURL).toHaveBeenCalledWith("blob:gone");
 });
 
 test("at the photo limit there is no slot to add more", () => {
@@ -220,7 +109,7 @@ test("a photo dragged with the pointer onto another one takes its place", async 
     fireEvent.pointerUp(photo(1), { clientX: 60, clientY: 0 });
   });
 
-  expect(reorderProductImages).toHaveBeenCalledWith("41210", ["b", "c", "a"]);
+  expect(onReorder).toHaveBeenCalledWith(["b", "c", "a"]);
   // @ts-expect-error jsdom does not implement it.
   delete document.elementFromPoint;
 });
@@ -245,7 +134,7 @@ test("the dragged photo follows the pointer and marks the side where it lands", 
   await act(async () => {
     fireEvent.pointerUp(photo(1), { clientX: 60, clientY: 4 });
   });
-  expect(reorderProductImages).toHaveBeenCalledWith("41210", ["b", "c", "a"]);
+  expect(onReorder).toHaveBeenCalledWith(["b", "c", "a"]);
   expect(photo(1).style.transform).toBe("");
   // @ts-expect-error jsdom does not implement it.
   delete document.elementsFromPoint;
@@ -262,46 +151,9 @@ test("a press on the delete button does not start a drag", async () => {
     fireEvent.pointerUp(trash, { clientX: 60, clientY: 0 });
   });
 
-  expect(reorderProductImages).not.toHaveBeenCalled();
+  expect(onReorder).not.toHaveBeenCalled();
   // @ts-expect-error jsdom does not implement it.
   delete document.elementFromPoint;
-});
-
-test("the thumbnail also goes when the new photo reaches the list before the upload reports done", async () => {
-  let finish: () => void = () => {};
-  vi.mocked(uploadPhotos).mockImplementation(
-    (_code, files, _count, onFileDone) =>
-      new Promise((resolve) => {
-        finish = () => {
-          onFileDone?.(files[0], true);
-          resolve({ ok: true, message: "" });
-        };
-      }),
-  );
-  URL.createObjectURL = vi.fn(() => "blob:early");
-  URL.revokeObjectURL = vi.fn();
-  const { container, rerender } = renderStrip();
-
-  await act(async () =>
-    fireEvent.change(container.querySelector('input[type="file"]')!, {
-      target: { files: [new File(["x"], "a.png", { type: "image/png" })] },
-    }),
-  );
-  rerender(
-    <ActionHintProvider>
-      <PhotoStrip
-        code="41210"
-        images={[...images, { id: "d", url: "http://127.0.0.1/d.jpg" }]}
-      />
-    </ActionHintProvider>,
-  );
-  screen.getByRole("img", { name: "Subiendo a.png" });
-  await act(async () => finish());
-
-  expect(screen.queryByRole("img", { name: /Subiendo/ })).toBeNull();
-  expect(screen.getAllByRole("button", { name: "Agregar fotos" })).toHaveLength(
-    1,
-  );
 });
 
 test("a click on a photo opens it large, and the arrows and thumbnails go through the others", () => {
@@ -351,7 +203,12 @@ test("closing the large photo does not reach the drawer around it", () => {
   render(
     <ActionHintProvider>
       <dialog open onClose={drawerClosed}>
-        <PhotoStrip code="41210" images={images} />
+        <PhotoStrip
+          photos={images}
+          onAdd={onAdd}
+          onRemove={onRemove}
+          onReorder={onReorder}
+        />
       </dialog>
     </ActionHintProvider>,
   );
@@ -361,4 +218,35 @@ test("closing the large photo does not reach the drawer around it", () => {
 
   expect(screen.queryByRole("dialog", { name: /de 3/ })).toBeNull();
   expect(drawerClosed).not.toHaveBeenCalled();
+});
+
+test("picked files and the delete button are handed to the panel", () => {
+  const { container } = renderStrip();
+  const file = new File(["x"], "a.png", { type: "image/png" });
+
+  fireEvent.change(container.querySelector('input[type="file"]')!, {
+    target: { files: [file] },
+  });
+  fireEvent.click(screen.getByRole("button", { name: "Borrar la foto 2" }));
+
+  expect(onAdd).toHaveBeenCalledWith([file]);
+  expect(onRemove).toHaveBeenCalledWith("b");
+});
+
+test("each new photo shows its own progress, and the bar how many are up", () => {
+  renderStrip([
+    images[0],
+    ...(["ready", "uploading", "waiting"] as const).map((status) => ({
+      id: status,
+      url: `blob:${status}`,
+      upload: { name: status, status },
+    })),
+  ]);
+
+  screen.getByText("Subiendo fotos: 1 de 3");
+  screen.getByText("Lista para guardar");
+  screen.getByText("Subiendo");
+  screen.getByText("En espera");
+  // Only what is up can be deleted.
+  expect(screen.getAllByRole("button", { name: /^Borrar/ })).toHaveLength(2);
 });

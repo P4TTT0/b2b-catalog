@@ -2,9 +2,11 @@
 
 import { X } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { useEffect, useId, useState, type ReactNode } from "react";
+import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 
 import { HintContainerContext } from "@/ui/ActionHint";
+import { Button } from "@/ui/Button";
+import { setToastHost } from "@/ui/toastHost";
 
 // A panel that slides in from the right over a dimmed page, full screen on a phone. A native modal dialog: the page
 // behind turns inert, focus stays inside and Escape closes it. Every way of closing it (the button, Escape, a click
@@ -17,6 +19,7 @@ export function SideDrawer({
   title,
   closeHref,
   actions,
+  unsaved = false,
   children,
 }: {
   meta?: string;
@@ -24,6 +27,8 @@ export function SideDrawer({
   closeHref: string;
   // Square buttons that sit before the close button.
   actions?: ReactNode;
+  // There are changes to lose: the close button, Escape and a click on the backdrop ask first.
+  unsaved?: boolean;
   children?: ReactNode;
 }) {
   const router = useRouter();
@@ -32,17 +37,37 @@ export function SideDrawer({
   const [dialog, setDialog] = useState<HTMLDialogElement | null>(null);
 
   useEffect(() => {
-    if (dialog && !dialog.open) dialog.showModal();
+    if (!dialog) return;
+    if (!dialog.open) dialog.showModal();
+    setToastHost(dialog);
+    return () => setToastHost(null);
   }, [dialog]);
 
-  const close = () => dialog?.close();
+  const [asking, setAsking] = useState(false);
+  const discarding = useRef(false);
+  const close = () => (unsaved ? setAsking(true) : dialog?.close());
 
   return (
     // A click on the backdrop lands on the dialog itself, never on its content, which fills it.
     <dialog
       ref={setDialog}
       aria-labelledby={titleId}
-      onClose={() => router.replace(closeHref, { scroll: false })}
+      // React also hands these two events over from the dialogs inside.
+      onCancel={(event) => {
+        if (event.target !== event.currentTarget || !unsaved) return;
+        event.preventDefault();
+        setAsking(true);
+      }}
+      onClose={(event) => {
+        if (event.target !== event.currentTarget) return;
+        // The browser lets a second Escape through without asking.
+        if (unsaved && !discarding.current) {
+          event.currentTarget.showModal();
+          setAsking(true);
+          return;
+        }
+        router.replace(closeHref, { scroll: false });
+      }}
       onClick={(event) => event.target === event.currentTarget && close()}
       className={drawerClasses}
     >
@@ -72,7 +97,59 @@ export function SideDrawer({
           </header>
           {children}
         </div>
+        {asking && (
+          <DiscardDialog
+            onKeep={() => setAsking(false)}
+            onDiscard={() => {
+              discarding.current = true;
+              dialog?.close();
+            }}
+          />
+        )}
       </HintContainerContext>
+    </dialog>
+  );
+}
+
+function DiscardDialog({
+  onKeep,
+  onDiscard,
+}: {
+  onKeep: () => void;
+  onDiscard: () => void;
+}) {
+  const dialog = useRef<HTMLDialogElement>(null);
+  const titleId = useId();
+  const textId = useId();
+  useEffect(() => {
+    if (!dialog.current?.open) dialog.current?.showModal();
+  }, []);
+
+  return (
+    <dialog
+      ref={dialog}
+      role="alertdialog"
+      aria-labelledby={titleId}
+      aria-describedby={textId}
+      // Escape keeps editing: the way out that loses nothing.
+      onClose={onKeep}
+      className="m-auto w-[min(calc(100vw-2rem),26rem)] rounded-lg border-2 bg-white p-6 text-ink shadow-hard backdrop:bg-navy/55"
+    >
+      <h3 id={titleId} className="text-xl font-bold text-navy">
+        Tenés cambios sin guardar
+      </h3>
+      <p id={textId} className="mt-2">
+        Si cerrás el panel ahora, se pierden.
+      </p>
+      <div className="mt-5 flex flex-wrap justify-end gap-3">
+        <Button variant="secondary" onClick={onDiscard}>
+          Descartar cambios
+        </Button>
+        {/* Closed and not only unmounted, so the focus goes back to where it was. */}
+        <Button autoFocus onClick={() => dialog.current?.close()}>
+          Seguir editando
+        </Button>
+      </div>
     </dialog>
   );
 }

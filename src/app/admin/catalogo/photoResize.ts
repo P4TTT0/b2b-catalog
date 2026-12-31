@@ -1,4 +1,4 @@
-// Photos are shrunk in the browser before they are sent: the server action takes at most 1 MB and the bucket 1 MiB.
+// Photos are shrunk in the browser before they are sent: the server takes at most 1 MB and the bucket 1 MiB.
 const MAX_SIDE = 1600;
 export const MAX_BYTES = 900 * 1024;
 const FIRST_QUALITY = 0.85;
