@@ -16,7 +16,7 @@ vi.mock("./photoActions", () => ({
   deleteProductImage: vi.fn(),
   reorderProductImages: vi.fn(),
 }));
-vi.mock("./photoUpload", () => ({ MAX_PHOTOS: 5, uploadPhotos: vi.fn() }));
+vi.mock("./photoUpload", () => ({ uploadPhotos: vi.fn() }));
 
 const product: AdminProductDetail = {
   code: "41210",

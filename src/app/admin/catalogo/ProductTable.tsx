@@ -34,6 +34,7 @@ import {
   type CategoryChoice,
 } from "./categorias/categoryChoices";
 import { PhotoViewer } from "./PhotoViewer";
+import { photoCount } from "./photoCount";
 import { uploadPhotos } from "./photoUpload";
 import { useReport, useSave } from "./useSave";
 
@@ -98,7 +99,7 @@ function Photos({ row }: { row: AdminProductRow }) {
           setOver(false);
           void drop([...event.dataTransfer.files]);
         }}
-        title={count === 0 ? "Soltá fotos acá" : `${count} de 5 fotos`}
+        title={count === 0 ? "Soltá fotos acá" : photoCount(count)}
         className={`relative flex size-14 items-center justify-center overflow-hidden rounded-sm border-2 bg-white text-muted ${
           over
             ? "border-blue outline-2 outline-offset-2 outline-blue"
@@ -132,7 +133,7 @@ function Photos({ row }: { row: AdminProductRow }) {
           </span>
         )}
         <span className="sr-only">
-          {count === 0 ? "Sin foto" : `${count} de 5 fotos`}
+          {count === 0 ? "Sin foto" : photoCount(count)}
         </span>
       </div>
       {/* Outside the cell, so the viewer neither takes files dropped on it nor shows the cell's title. */}

@@ -4,6 +4,7 @@ import { beforeAll, beforeEach, expect, test, vi } from "vitest";
 import { ActionHintProvider } from "@/ui/ActionHint";
 
 import { deleteProductImage, reorderProductImages } from "./photoActions";
+import { MAX_PHOTOS } from "./photoCount";
 import { PhotoStrip } from "./PhotoStrip";
 import { uploadPhotos } from "./photoUpload";
 
@@ -12,7 +13,7 @@ vi.mock("./photoActions", () => ({
   deleteProductImage: vi.fn(),
   reorderProductImages: vi.fn(),
 }));
-vi.mock("./photoUpload", () => ({ MAX_PHOTOS: 5, uploadPhotos: vi.fn() }));
+vi.mock("./photoUpload", () => ({ uploadPhotos: vi.fn() }));
 
 const images = ["a", "b", "c"].map((id) => ({
   id,
@@ -45,11 +46,12 @@ beforeEach(() => {
   vi.mocked(deleteProductImage).mockResolvedValue({ ok: true, message: "" });
 });
 
-test("the first photo is the main one and the free slots offer to add", () => {
+test("the first photo is the main one and one slot offers to add", () => {
   renderStrip();
 
   screen.getByText("Principal");
   expect(screen.getAllByRole("img")).toHaveLength(3);
+  expect(screen.getAllByRole("listitem")).toHaveLength(4);
   screen.getByRole("button", { name: "Agregar fotos" });
 });
 
@@ -194,9 +196,12 @@ test("leaving while a photo uploads frees its preview", async () => {
   expect(URL.revokeObjectURL).toHaveBeenCalledWith("blob:gone");
 });
 
-test("with five photos there is no slot to add more", () => {
+test("at the photo limit there is no slot to add more", () => {
   renderStrip(
-    ["a", "b", "c", "d", "e"].map((id) => ({ id, url: `http://x/${id}.jpg` })),
+    Array.from({ length: MAX_PHOTOS }, (_, index) => ({
+      id: `p${index}`,
+      url: `http://127.0.0.1/${index}.jpg`,
+    })),
   );
 
   expect(screen.queryByRole("button", { name: "Agregar fotos" })).toBeNull();

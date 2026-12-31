@@ -5,6 +5,7 @@ import Image from "next/image";
 import { useRef, useState, type PointerEvent } from "react";
 
 import { Badge } from "@/ui/Badge";
+import { PhotoDots } from "@/ui/PhotoDots";
 
 import { accentStyle } from "./categoryStyle";
 import { FULL_SIZE, MAX_SCALE } from "./photoZoom";
@@ -141,19 +142,7 @@ export function ProductGallery({ product }: { product: ProductDetail }) {
           >
             <ChevronRight aria-hidden="true" className="size-5" />
           </button>
-          <div
-            aria-hidden="true"
-            className="absolute bottom-4 left-1/2 flex -translate-x-1/2 gap-1.5 transition-opacity group-has-[:focus-visible]:opacity-0 group-hover:opacity-0"
-          >
-            {imageUrls.map((url, index) => (
-              <span
-                key={index}
-                className={`h-2 rounded-full transition-[width,background-color] ${
-                  index === shown ? "w-5 bg-navy" : "w-2 bg-navy/25"
-                }`}
-              />
-            ))}
-          </div>
+          <PhotoDots count={count} current={shown} />
           <ul className="pointer-events-none absolute bottom-3 left-1/2 flex w-fit max-w-[calc(100%-1.5rem)] -translate-x-1/2 translate-y-2 gap-2 overflow-x-auto rounded-md border-2 bg-paper/90 p-2 opacity-0 transition-[opacity,translate] group-has-[:focus-visible]:pointer-events-auto group-has-[:focus-visible]:translate-y-0 group-has-[:focus-visible]:opacity-100 group-hover:pointer-events-auto group-hover:translate-y-0 group-hover:opacity-100">
             {imageUrls.map((url, index) => (
               <li key={index} className="flex-none">

@@ -41,17 +41,17 @@ select throws_ok(
   '23514', null, 'a sale price above the price is rejected'
 );
 
--- Images: five per product. RULE-1 starts with two.
+-- Images: 30 per product. RULE-1 starts with two.
 select lives_ok(
   $$ insert into public.product_images (product_id, path, position)
      select p.id, p.code || '/' || n || '.jpg', n
-     from public.products p, generate_series(3, 5) n where p.code = 'RULE-1' $$,
-  'a product accepts up to five images'
+     from public.products p, generate_series(3, 30) n where p.code = 'RULE-1' $$,
+  'a product accepts up to 30 images'
 );
 select throws_ok(
   $$ insert into public.product_images (product_id, path, position)
-     select id, code || '/6.jpg', 6 from public.products where code = 'RULE-1' $$,
-  '23514', null, 'a sixth image is rejected'
+     select id, code || '/31.jpg', 31 from public.products where code = 'RULE-1' $$,
+  '23514', null, 'a 31st image is rejected'
 );
 
 select throws_ok(

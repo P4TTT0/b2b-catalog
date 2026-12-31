@@ -7,6 +7,7 @@ import {
   deleteProductImage,
   reorderProductImages,
 } from "./photoActions";
+import { MAX_PHOTOS } from "./photoCount";
 
 const mocks = vi.hoisted(() => ({
   viewer: { kind: "admin" } as Viewer,
@@ -84,9 +85,11 @@ test("a photo goes up under the product's code and takes the lowest free positio
   expect(mocks.revalidatePath).toHaveBeenCalled();
 });
 
-test("with five photos nothing is uploaded", async () => {
+test("at the photo limit nothing is uploaded", async () => {
   mocks.taken.mockResolvedValue({
-    data: [1, 2, 3, 4, 5].map((position) => ({ position })),
+    data: Array.from({ length: MAX_PHOTOS }, (_, index) => ({
+      position: index + 1,
+    })),
     error: null,
   });
 

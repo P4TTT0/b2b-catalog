@@ -1,13 +1,10 @@
 import type { ClientActionResult } from "../actions";
 import { addProductImage } from "./photoActions";
+import { MAX_PHOTOS, photoCount, PHOTOS_FULL } from "./photoCount";
 import { isAcceptedImage, resizeToJpeg } from "./photoResize";
 
-export const MAX_PHOTOS = 5;
-
-const plural = (count: number) => (count === 1 ? "1 foto" : `${count} fotos`);
-
 // Uploads the image files dropped or picked for a product, one after the other (each takes the next free position).
-// It stops at the five-photo limit and says so. One result for the whole batch, for a single notice.
+// It stops at the photo limit and says so. One result for the whole batch, for a single notice.
 export async function uploadPhotos(
   code: string,
   files: File[],
@@ -21,10 +18,7 @@ export async function uploadPhotos(
   }
   const free = MAX_PHOTOS - currentCount;
   if (free <= 0) {
-    return {
-      ok: false,
-      message: "Este producto ya tiene 5 fotos. Borrá una para agregar otra.",
-    };
+    return { ok: false, message: PHOTOS_FULL };
   }
 
   let added = 0;
@@ -53,14 +47,14 @@ export async function uploadPhotos(
   if (failure) {
     return {
       ok: false,
-      message: added > 0 ? `Subimos ${plural(added)}. ${failure}` : failure,
+      message: added > 0 ? `Subimos ${photoCount(added)}. ${failure}` : failure,
     };
   }
   return {
     ok: true,
     ...(skipped && { warning: true }),
     message: skipped
-      ? `Subimos ${plural(added)}. Son 5 como máximo: las demás quedaron afuera.`
-      : `Subimos ${plural(added)}.`,
+      ? `Subimos ${photoCount(added)}. Son ${MAX_PHOTOS} como máximo: las demás quedaron afuera.`
+      : `Subimos ${photoCount(added)}.`,
   };
 }
