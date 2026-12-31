@@ -1,8 +1,17 @@
 "use client";
 
 import { CircleAlert, CircleCheck, X } from "lucide-react";
-import { isValidElement, type CSSProperties, type FocusEvent } from "react";
+import {
+  isValidElement,
+  useEffect,
+  useRef,
+  type CSSProperties,
+  type FocusEvent,
+} from "react";
+import { createPortal } from "react-dom";
 import { toast, Toaster } from "sonner";
+
+import { useToastHost } from "./toastHost";
 
 // The outcome of something the user did. A warning is a done action with a problem next to it: neither plain success
 // nor failure. detail is an optional second line.
@@ -73,7 +82,15 @@ export function ResultToaster({
   aboveActionBar?: boolean;
 }) {
   const bottom = "var(--toast-bottom)";
-  return (
+  const host = useToastHost();
+  const drawnIn = useRef(host);
+  // Moving to another place draws the list again, empty: the toasts still on are issued again.
+  useEffect(() => {
+    if (drawnIn.current === host) return;
+    drawnIn.current = host;
+    holdToasts(DISMISS_AFTER_MS);
+  }, [host]);
+  const toaster = (
     <div
       className="contents"
       onFocus={(event) => crossesEdge(event) && holdToasts(Infinity)}
@@ -83,9 +100,12 @@ export function ResultToaster({
         position="bottom-right"
         containerAriaLabel="Avisos"
         className={
-          aboveActionBar
-            ? "[--toast-bottom:6rem] md:[--toast-bottom:1.5rem]"
-            : "[--toast-bottom:1rem] sm:[--toast-bottom:1.5rem]"
+          host
+            ? // Over the drawer's footer buttons.
+              "[--toast-bottom:7rem]"
+            : aboveActionBar
+              ? "[--toast-bottom:6rem] md:[--toast-bottom:1.5rem]"
+              : "[--toast-bottom:1rem] sm:[--toast-bottom:1.5rem]"
         }
         style={{ "--width": "24rem" } as CSSProperties}
         offset={{ bottom, right: "1.5rem" }}
@@ -93,4 +113,5 @@ export function ResultToaster({
       />
     </div>
   );
+  return host ? createPortal(toaster, host) : toaster;
 }

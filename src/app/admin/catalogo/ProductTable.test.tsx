@@ -4,7 +4,7 @@ import { beforeAll, beforeEach, expect, test, vi } from "vitest";
 import { assignCategory, markSoldOut, setSoldOut } from "./actions";
 import { CatalogLoadingProvider } from "./CatalogLoading";
 import type { AdminProductRow } from "./adminProducts";
-import { uploadPhotos } from "./photoUpload";
+import { addPhotos } from "./photoUpload";
 import type { CatalogQuery } from "./catalogQuery";
 import { ProductTable } from "./ProductTable";
 import { ResultToaster } from "@/ui/ResultToast";
@@ -14,7 +14,7 @@ vi.mock("./actions", () => ({
   assignCategory: vi.fn(),
   markSoldOut: vi.fn(),
 }));
-vi.mock("./photoUpload", () => ({ uploadPhotos: vi.fn() }));
+vi.mock("./photoUpload", () => ({ addPhotos: vi.fn() }));
 const push = vi.hoisted(() => vi.fn());
 const replace = vi.hoisted(() => vi.fn());
 vi.mock("next/navigation", () => ({
@@ -87,7 +87,7 @@ beforeAll(() => {
 
 beforeEach(() => {
   push.mockReset();
-  vi.mocked(uploadPhotos).mockReset();
+  vi.mocked(addPhotos).mockReset();
   vi.mocked(setSoldOut).mockReset();
   vi.mocked(assignCategory).mockReset();
   vi.mocked(markSoldOut).mockReset();
@@ -345,7 +345,7 @@ test("the chips sit on the same line as the name", () => {
 });
 
 test("image files dropped on the photo cell are uploaded to that product", async () => {
-  vi.mocked(uploadPhotos).mockResolvedValue({
+  vi.mocked(addPhotos).mockResolvedValue({
     ok: true,
     message: "Subimos 1 foto.",
   });
@@ -358,7 +358,7 @@ test("image files dropped on the photo cell are uploaded to that product", async
     }),
   );
 
-  expect(uploadPhotos).toHaveBeenCalledWith("C3", [file], 0);
+  expect(addPhotos).toHaveBeenCalledWith("C3", [file], 0);
   expect(screen.queryByText("Subimos 1 foto.")).toBeNull();
 });
 

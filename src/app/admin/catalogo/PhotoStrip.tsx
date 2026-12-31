@@ -1,171 +1,65 @@
 "use client";
 
-import { ImagePlus, LoaderCircle, Trash2 } from "lucide-react";
+import { Check, ImagePlus, LoaderCircle, Trash2 } from "lucide-react";
 import Image from "next/image";
-import {
-  useEffect,
-  useId,
-  useOptimistic,
-  useRef,
-  useState,
-  useTransition,
-  type DragEvent,
-} from "react";
+import { useId, useRef, useState, type DragEvent } from "react";
 
 import { ActionHint } from "@/ui/ActionHint";
 import { DRAG_THRESHOLD, useReorderDrag } from "@/ui/useReorderDrag";
 
-import { orderedBy } from "./completeOrder";
-import { deleteProductImage, reorderProductImages } from "./photoActions";
 import { MAX_PHOTOS } from "./photoCount";
-import { ACCEPTED_TYPES, isAcceptedImage } from "./photoResize";
-import { uploadPhotos } from "./photoUpload";
+import { ACCEPTED_TYPES } from "./photoResize";
 import { PhotoViewer } from "./PhotoViewer";
-import { useSave } from "./useSave";
+import type { DraftPhoto } from "./usePhotoDraft";
 
 const focus = "focus-ring";
 
-type ProductImage = { id: string; url: string };
-
-type Change = { kind: "order"; ids: string[] } | { kind: "remove"; id: string };
-
-function applyChange(images: ProductImage[], change: Change) {
-  if (change.kind === "remove") {
-    return images.filter((image) => image.id !== change.id);
-  }
-  return orderedBy(images, change.ids);
-}
-
 const hasFiles = (event: DragEvent) =>
   event.dataTransfer.types.includes("Files");
-
-// A photo on its way up: shown at once from the file itself, dimmed, until the server has it.
-// `done`: the server has it, and the thumbnail stays until the photo is in the list.
-type Upload = { file: File; url: string; done: boolean };
 
 // The product's photos in the order the site shows them: the first one is the main photo. Photos are
 // reordered by dragging one onto another (pointer events, so it works with a finger too), or with the left and right
 // arrow keys while a photo has the focus; a click that does not drag, or Enter, opens it large. Image files dropped on
 // the strip, or picked with the empty slot, are added.
-// Nothing waits for the server: reordering and deleting (one click) show at once and save in the background, and a photo
-// being uploaded sits in the strip as a pending thumbnail while the admin keeps working.
+// Nothing is saved here: the panel does it with Guardar (usePhotoDraft). A new photo sits in its place from the start:
+// dimmed while it waits, with a spinner while it goes up, and clear with a check once it is ready to save.
 export function PhotoStrip({
-  code,
-  images,
+  photos,
+  onAdd,
+  onRemove,
+  onReorder,
 }: {
-  code: string;
-  images: ProductImage[];
+  photos: DraftPhoto[];
+  onAdd: (files: File[]) => void;
+  onRemove: (id: string) => void;
+  onReorder: (ids: string[]) => void;
 }) {
-  const save = useSave();
   const input = useRef<HTMLInputElement>(null);
   const titleId = useId();
   const helpId = useId();
-  const [, startTransition] = useTransition();
-  const [shown, change] = useOptimistic(images, applyChange);
-  const [uploads, setUploads] = useState<Upload[]>([]);
-  // The photos the list has had, and how many of the ones that came in no thumbnail has taken the place of yet. A
-  // photo can reach the list before or after its upload reports done: each pairs with one done thumbnail either way.
-  const [seen, setSeen] = useState(() => ({
-    ids: new Set(images.map((image) => image.id)),
-    unmatched: 0,
-  }));
-  // Every object URL made, to free the ones no longer shown and all of them when the strip goes away.
-  const urls = useRef(new Set<string>());
-
-  // A photo that is now in the list takes the place of an uploaded thumbnail, so the slot never shows empty in between.
-  const fresh = images.filter((image) => !seen.ids.has(image.id)).length;
-  const done = uploads.filter((upload) => upload.done).length;
-  if (fresh > 0 || images.length < seen.ids.size) {
-    setSeen({
-      ids: new Set(images.map((image) => image.id)),
-      unmatched: seen.unmatched + fresh,
-    });
-  } else if (uploads.length === 0 && seen.unmatched > 0) {
-    // A photo that nobody here was uploading.
-    setSeen({ ...seen, unmatched: 0 });
-  } else if (seen.unmatched > 0 && done > 0) {
-    const take = Math.min(seen.unmatched, done);
-    let left = take;
-    setUploads(uploads.filter((upload) => !(upload.done && left-- > 0)));
-    setSeen({ ...seen, unmatched: seen.unmatched - take });
-  }
-
-  useEffect(() => {
-    const live = new Set(uploads.map((upload) => upload.url));
-    for (const url of urls.current) {
-      if (!live.has(url)) {
-        URL.revokeObjectURL(url);
-        urls.current.delete(url);
-      }
-    }
-  }, [uploads]);
-  useEffect(() => {
-    const all = urls.current;
-    return () => all.forEach((url) => URL.revokeObjectURL(url));
-  }, []);
   const [filesOver, setFilesOver] = useState(false);
   // The index of the photo open large, if any.
   const [viewing, setViewing] = useState<number | null>(null);
   // Where the last press started: a click that ends away from it was a drag, which reorders instead of opening.
   const pressed = useRef({ x: 0, y: 0 });
 
-  function reorder(ids: string[]) {
-    startTransition(async () => {
-      change({ kind: "order", ids });
-      await save(() => reorderProductImages(code, ids));
-    });
-  }
-
   function move(from: number, to: number) {
-    if (to < 0 || to >= shown.length || to === from) return;
-    const ids = shown.map((image) => image.id);
+    if (to < 0 || to >= photos.length || to === from) return;
+    const ids = photos.map((image) => image.id);
     ids.splice(to, 0, ...ids.splice(from, 1));
-    reorder(ids);
+    onReorder(ids);
   }
 
   const { dragging, announcement, itemProps, gripProps, liftStyle, dropSide } =
     useReorderDrag({
-      ids: shown.map((image) => image.id),
+      ids: photos.map((image) => image.id),
       axis: "horizontal",
       onMove: move,
     });
 
-  function remove(id: string) {
-    startTransition(async () => {
-      change({ kind: "remove", id });
-      await save(() => deleteProductImage(id));
-    });
-  }
-
-  function upload(files: File[]) {
-    const free = MAX_PHOTOS - shown.length - uploads.length;
-    const coming = files
-      .filter(isAcceptedImage)
-      .slice(0, Math.max(free, 0))
-      .map((file) => ({ file, url: URL.createObjectURL(file), done: false }));
-    coming.forEach((upload) => urls.current.add(upload.url));
-    setUploads((current) => [...current, ...coming]);
-    const batch = coming.map((upload) => upload.file);
-    // A file that did not go up leaves at once; one that did waits for its photo to arrive.
-    const finish = (file: File, uploaded: boolean) =>
-      setUploads((current) =>
-        uploaded
-          ? current.map((upload) =>
-              upload.file === file ? { ...upload, done: true } : upload,
-            )
-          : current.filter((upload) => upload.file !== file),
-      );
-    void save(() =>
-      uploadPhotos(code, files, shown.length + uploads.length, finish),
-    ).then(() =>
-      // A file the batch never reached (it stopped at a failure) is not left pending.
-      setUploads((current) =>
-        current.filter((upload) => upload.done || !batch.includes(upload.file)),
-      ),
-    );
-  }
-
-  const hasRoom = shown.length + uploads.length < MAX_PHOTOS;
+  const added = photos.filter((photo) => photo.upload);
+  const ready = added.filter((photo) => photo.upload?.status === "ready");
+  const hasRoom = photos.length < MAX_PHOTOS;
 
   return (
     <div
@@ -181,7 +75,7 @@ export function PhotoStrip({
         if (!hasFiles(event)) return;
         event.preventDefault();
         setFilesOver(false);
-        upload([...event.dataTransfer.files]);
+        onAdd([...event.dataTransfer.files]);
       }}
       className={`flex flex-col gap-3 rounded-md ${
         filesOver ? "outline-2 outline-offset-4 outline-blue" : ""
@@ -196,10 +90,24 @@ export function PhotoStrip({
       <p role="status" aria-live="polite" className="sr-only">
         {announcement}
       </p>
+      {ready.length < added.length && (
+        <div className="flex flex-col gap-1.5">
+          <p className="text-small font-bold text-navy tabular-nums">
+            Subiendo fotos: {ready.length} de {added.length}
+          </p>
+          <progress
+            aria-label="Fotos subidas"
+            value={ready.length}
+            max={added.length}
+            className="h-2 w-full overflow-hidden rounded-full bg-divider [&::-moz-progress-bar]:bg-blue [&::-webkit-progress-bar]:bg-divider [&::-webkit-progress-value]:bg-blue [&::-webkit-progress-value]:transition-[width]"
+          />
+        </div>
+      )}
       <ul className="grid grid-cols-5 gap-2">
-        {shown.map((image, index) => {
+        {photos.map((image, index) => {
           const grip = gripProps(image.id);
           const side = dropSide(image.id);
+          const pending = image.upload && image.upload.status !== "ready";
           return (
             <li
               key={image.id}
@@ -229,7 +137,7 @@ export function PhotoStrip({
                 grip.onKeyDown(event);
               }}
               tabIndex={0}
-              aria-label={`Foto ${index + 1} de ${shown.length}`}
+              aria-label={`Foto ${index + 1} de ${photos.length}`}
               aria-describedby={helpId}
               className={`relative flex min-w-0 flex-col gap-1 rounded-sm ${focus}`}
             >
@@ -252,52 +160,37 @@ export function PhotoStrip({
                   alt={`Foto ${index + 1}`}
                   fill
                   sizes="90px"
+                  // A preview is a local file: nothing to optimize.
+                  unoptimized={Boolean(image.upload)}
                   draggable={false}
-                  className="object-contain p-0.5"
+                  className={`object-contain p-0.5 transition-opacity motion-reduce:transition-none ${
+                    pending ? "opacity-35" : ""
+                  }`}
                 />
+                {image.upload && <UploadMark status={image.upload.status} />}
                 {index === 0 && (
                   <span className="absolute bottom-0 left-0 rounded-tr-sm bg-navy px-1.5 text-[11px] leading-4 font-bold text-white">
                     Principal
                   </span>
                 )}
-                <ActionHint
-                  lines={["Borra la foto del producto. No se puede deshacer."]}
-                >
-                  <button
-                    type="button"
-                    aria-label={`Borrar la foto ${index + 1}`}
-                    onClick={() => remove(image.id)}
-                    className={`absolute top-0.5 right-0.5 flex size-8 items-center justify-center rounded-sm border-2 bg-white text-navy hover:bg-surface ${focus}`}
+                {!pending && (
+                  <ActionHint
+                    lines={["Quita la foto del producto al guardar."]}
                   >
-                    <Trash2 aria-hidden="true" className="size-4" />
-                  </button>
-                </ActionHint>
+                    <button
+                      type="button"
+                      aria-label={`Borrar la foto ${index + 1}`}
+                      onClick={() => onRemove(image.id)}
+                      className={`absolute top-0.5 right-0.5 flex size-8 items-center justify-center rounded-sm border-2 bg-white text-navy hover:bg-surface ${focus}`}
+                    >
+                      <Trash2 aria-hidden="true" className="size-4" />
+                    </button>
+                  </ActionHint>
+                )}
               </div>
             </li>
           );
         })}
-        {uploads.map(({ file, url }) => (
-          <li key={url} className="min-w-0">
-            <div
-              role="img"
-              aria-label={`Subiendo ${file.name}`}
-              className="relative aspect-square overflow-hidden rounded-sm border-2 border-divider bg-white"
-            >
-              <Image
-                src={url}
-                alt=""
-                fill
-                unoptimized
-                sizes="90px"
-                className="object-contain p-0.5 opacity-50"
-              />
-              <LoaderCircle
-                aria-hidden="true"
-                className="absolute top-1/2 left-1/2 size-6 -translate-1/2 animate-spin text-navy motion-reduce:animate-none"
-              />
-            </div>
-          </li>
-        ))}
         {hasRoom && (
           <li className="min-w-0">
             <button
@@ -311,9 +204,9 @@ export function PhotoStrip({
           </li>
         )}
       </ul>
-      {viewing !== null && shown.length > 0 && (
+      {viewing !== null && photos.length > 0 && (
         <PhotoViewer
-          urls={shown.map((image) => image.url)}
+          urls={photos.map((image) => image.url)}
           start={viewing}
           onClose={() => setViewing(null)}
         />
@@ -328,9 +221,30 @@ export function PhotoStrip({
           const files = [...(event.target.files ?? [])];
           // So choosing the same file again fires a change.
           event.target.value = "";
-          if (files.length > 0) upload(files);
+          if (files.length > 0) onAdd(files);
         }}
       />
     </div>
+  );
+}
+
+function UploadMark({ status }: { status: "waiting" | "uploading" | "ready" }) {
+  if (status === "waiting") return <span className="sr-only">En espera</span>;
+  if (status === "uploading") {
+    return (
+      <>
+        <LoaderCircle
+          aria-hidden="true"
+          className="absolute top-1/2 left-1/2 size-6 -translate-1/2 animate-spin text-navy motion-reduce:animate-none"
+        />
+        <span className="sr-only">Subiendo</span>
+      </>
+    );
+  }
+  return (
+    <span className="absolute right-1 bottom-1 rounded-full bg-success p-0.5 text-white">
+      <Check aria-hidden="true" className="size-3" strokeWidth={3} />
+      <span className="sr-only">Lista para guardar</span>
+    </span>
   );
 }
